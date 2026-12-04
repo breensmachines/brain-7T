@@ -326,7 +326,7 @@ function hrGet(p,f){const k=p+f;let e=hrCache.get(k);if(e){hrCache.delete(k);hrC
   while(hrCache.size>12)hrCache.delete(hrCache.keys().next().value);
   return e}
 function hrIndex(p){return 2*PL[p].s+(S.hh[p]||0)}
-function syncHrNote(){const n=$('hrNote');if(!n)return;n.textContent=!hrOK?'100 µm slices could not be loaded here (they need the page served over the web, not opened as a file).':
+function syncHrNote(){const n=$('hrNote');if(!n)return;n.textContent=!hrOK?'100 µm slices are not available in this copy; open the GitHub Pages site for them.':
   hrActive()?'Showing 0.1 mm slices in the straight AC–PC planes. Paging now moves 0.1 mm at a time.':'100 µm slices exist for the straight AC–PC planes with no slab; switch to AC–PC to see them.'}
 
 /* ---------- panes ---------- */
