@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>7T ex vivo brain · MPR explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet reading room for one extraordinary specimen.
+   IDEA: a PACS hanging protocol on the same graphite anatomy bench as the gyral playground.
+   PICTURE: four black viewports (axial, coronal, sagittal, 3D cutaway); the images are the subject.
+   COLOUR and TYPE: graphite tray, coral axial, teal coronal, sand sagittal. Manrope.
+   LAYOUT: viewports left, tool panel right; under 900px the viewports go on top. */
+:root{color-scheme:light dark;--bg:light-dark(#eceae6,#151618);--tray:light-dark(#dcd9d3,#1d1f22);--panel:light-dark(#f7f6f3,#202226);--ink:light-dark(#1b1c1e,#ecebe8);--mute:light-dark(#5d5f63,#a2a4a8);--line:light-dark(#cfccc5,#33363b);--ax:#e07a5f;--co:#5fb3a8;--sa:#e9c39b}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;padding:18px max(3vw,16px) 12px}
+h1{font-size:clamp(24px,3vw,34px);line-height:1.05;margin:0;font-weight:800;text-wrap:balance}
+header p{margin:0;color:var(--mute);font-size:14px}
+#prog{margin-left:auto;font-size:13px;color:var(--mute);display:flex;align-items:center;gap:8px}
+#prog i{display:block;width:120px;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
+#prog i b{display:block;height:100%;width:0;background:var(--ink);transition:width .3s}
+main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;padding:0 max(3vw,16px) 20px;height:calc(100vh - 80px);min-height:560px}
+.fig{position:relative;background:var(--tray);border-radius:14px;overflow:hidden;min-height:340px}
+#grid{position:absolute;inset:0;display:grid;gap:4px;padding:4px}
+#grid.l4{grid-template:1fr 1fr/1fr 1fr}
+#grid.l13{grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr 1fr}
+#grid.l1{grid-template:1fr/1fr}
+.pane{position:relative;background:#000;border-radius:9px;overflow:hidden;outline:1px solid #ffffff10;outline-offset:-1px}
+.pane.act{outline:2px solid var(--pc);outline-offset:-2px}
+.pane canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.pane .tag{position:absolute;left:8px;top:6px;font:600 12px/1.3 Manrope,system-ui,sans-serif;color:#e8e6e2;pointer-events:none;text-shadow:0 1px 2px #000}
+.pane .tag b{color:var(--pc);font-weight:800}
+.pane .rd{position:absolute;right:8px;bottom:6px;font:500 11.5px/1.3 ui-monospace,Menlo,monospace;color:#bdbab4;pointer-events:none;text-align:right;text-shadow:0 1px 2px #000}
+.pane .mx{position:absolute;right:6px;top:4px;all:unset;cursor:pointer;color:#bdbab4;font-size:15px;padding:2px 7px;border-radius:6px;position:absolute;right:6px;top:4px}
+.pane .mx:hover{background:#ffffff1a;color:#fff}
+.pane .mx:focus-visible{outline:2px solid var(--pc)}
+.pane .cut{position:absolute;right:40px;top:5px;font:600 12px/1 Manrope,system-ui,sans-serif;color:#e8e6e2;background:#00000080;border:1px solid #ffffff30;border-radius:6px;min-height:26px;padding:4px 9px;cursor:pointer}
+.pane .cut:hover{border-color:#fff}.pane .cut[aria-pressed=false]{color:#bdbab4}
+#p-ax{--pc:var(--ax)}#p-co{--pc:var(--co)}#p-sa{--pc:var(--sa)}#p-3d{--pc:#cfcac2}
+#busy{position:absolute;inset:0;display:grid;place-items:center;color:#bdbab4;font-size:15px;pointer-events:none;z-index:2}
+#hint{position:absolute;left:12px;bottom:8px;color:var(--mute);font-size:12.5px;z-index:2;pointer-events:none}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow-y:auto;padding:4px 16px 16px}
+section{border-bottom:1px solid var(--line);padding:12px 0}
+section:last-child{border:0}
+h3{font-size:13px;margin:0 0 8px;color:var(--mute);font-weight:600}
+button,select{font:600 14px Manrope,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:36px;padding:6px 11px;cursor:pointer}
+button:hover{border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--ax);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{min-height:32px;padding:4px 10px;font-size:13px}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.row label{flex:1;font-size:14px}
+input[type=range]{width:100%;accent-color:var(--ink);min-height:28px}
+input[type=checkbox]{width:18px;height:18px;accent-color:var(--ink)}
+.lab{display:flex;justify-content:space-between;font-size:13px;color:var(--mute);margin-top:6px}
+.note{color:var(--mute);font-size:13px;margin:8px 0 0}
+.note a{color:inherit}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td{padding:3px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+td:first-child{color:var(--mute)}
+td:not(:first-child){text-align:right}
+#meas{list-style:none;margin:6px 0 0;padding:0;font-size:13px}
+#meas li{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-bottom:1px solid var(--line)}
+#meas li button{min-height:24px;padding:0 8px;font-size:12px}
+.k{font:600 11px ui-monospace,monospace;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--mute)}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);height:auto}.fig{height:78vh}aside{overflow:visible}#hint{display:none}}
+@media(max-width:600px){#grid.l4{grid-template:1fr 1fr/1fr 1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1>7T ex vivo brain, 100 µm</h1>
+  <p>Scroll through every plane of the Edlow 100-micron specimen. Click to steer the crosshair; scroll to page.</p>
+  <div id="prog"><span id="progT">Loading…</span><i><b id="progB"></b></i></div>
+</header>
+<main>
+  <div class="fig" id="fig">
+    <div id="grid" class="l4">
+      <div class="pane act" id="p-ax" data-p="ax"><canvas></canvas><div class="tag"></div><div class="rd"></div><button class="mx" title="Maximise (double-click)" aria-label="Maximise axial">⤢</button></div>
+      <div class="pane" id="p-co" data-p="co"><canvas></canvas><div class="tag"></div><div class="rd"></div><button class="mx" title="Maximise (double-click)" aria-label="Maximise coronal">⤢</button></div>
+      <div class="pane" id="p-sa" data-p="sa"><canvas></canvas><div class="tag"></div><div class="rd"></div><button class="mx" title="Maximise (double-click)" aria-label="Maximise sagittal">⤢</button></div>
+      <div class="pane" id="p-3d" data-p="3d"><canvas></canvas><div class="tag"><b>3D</b> · drag to turn · click a spot to find it in the slices</div><div class="rd"></div><button class="cut" id="cutBtn" aria-pressed="true" title="Show or hide the cutaway">Cutaway on</button><button class="mx" title="Maximise (double-click)" aria-label="Maximise 3D">⤢</button></div>
+    </div>
+    <div id="busy">Loading the specimen…</div>
+  </div>
+  <aside>
+    <section>
+      <h3>Orientation</h3>
+      <div class="seg" id="ori"><button data-o="acpc" aria-pressed="true">AC–PC</button><button data-o="hipp" aria-pressed="false">Hippocampal</button><button data-o="bs" aria-pressed="false">Brainstem</button><button data-o="scan" aria-pressed="false">Scanner</button></div>
+      <p class="note">AC–PC: the midline plane comes from a left–right symmetry fit, then the axial plane runs through the anterior and posterior commissures. Hippocampal tilts 35° along the hippocampal long axis, so the coronals cut straight across it. Brainstem tilts 25° to sit perpendicular to the midbrain–pons axis. Scanner is the file as acquired.</p>
+      <div class="lab"><span>Fine-tune pitch</span><span id="pitchv">0.0°</span></div>
+      <input type="range" id="pitch" min="-30" max="30" step="0.5" value="0" aria-label="Pitch">
+      <div class="lab"><span>Fine-tune roll</span><span id="rollv">0.0°</span></div>
+      <input type="range" id="roll" min="-30" max="30" step="0.5" value="0" aria-label="Roll">
+      <div class="lab"><span>Fine-tune yaw</span><span id="yawv">0.0°</span></div>
+      <input type="range" id="yaw" min="-30" max="30" step="0.5" value="0" aria-label="Yaw">
+      <div class="row"><button id="zeroTune" style="flex:1">Zero the fine-tune</button></div>
+      <p class="note" id="freeNote" hidden>Custom angle from the crosshair handles. Pick a preset to straighten up again.</p>
+      <p class="note">Drag the round handles on any crosshair line to swing the other two planes about that point.</p>
+    </section>
+    <section>
+      <h3>Layout</h3>
+      <div class="seg" id="layout"><button data-l="l4" aria-pressed="true">2 × 2</button><button data-l="l13" aria-pressed="false">1 + 3</button><button data-l="l1" aria-pressed="false">Single</button></div>
+      <div class="row"><input type="checkbox" id="neuro"><label for="neuro">Neurological convention (patient right on the right)</label></div>
+      <div class="row"><input type="checkbox" id="xhair" checked><label for="xhair">Crosshair <span class="k">C</span></label></div>
+      <div class="row"><input type="checkbox" id="hrOn" checked><label for="hrOn">100 µm detail</label></div>
+      <p class="note" id="hrNote" style="margin-top:0"></p>
+      <div class="row"><input type="checkbox" id="smooth" checked><label for="smooth">Smooth pixels when zoomed</label></div>
+      <button id="reset" style="width:100%;margin-top:4px">Reset zoom and pan <span class="k">R</span></button>
+    </section>
+    <section>
+      <h3>Left mouse / one finger</h3>
+      <div class="seg" id="tool"><button data-t="nav" aria-pressed="true">Crosshair</button><button data-t="wl" aria-pressed="false">Window</button><button data-t="pan" aria-pressed="false">Pan</button><button data-t="zoom" aria-pressed="false">Zoom</button><button data-t="meas" aria-pressed="false">Measure</button></div>
+      <p class="note">Always on: wheel pages, <span class="k">Ctrl</span>+wheel or pinch zooms, right-drag windows, middle- or Shift-drag pans.</p>
+    </section>
+    <section>
+      <h3>Window</h3>
+      <div class="seg" id="presets"><button data-w="15,175">Specimen</button><button data-w="38,150">Grey–white</button><button data-w="55,120">Deep nuclei</button><button data-w="0,255">Full range</button></div>
+      <div class="lab"><span>Width</span><span id="wv"></span></div>
+      <input type="range" id="ww" min="2" max="255" value="160" aria-label="Window width">
+      <div class="lab"><span>Level</span><span id="lv"></span></div>
+      <input type="range" id="wl" min="0" max="255" value="95" aria-label="Window level">
+      <div class="row"><input type="checkbox" id="inv"><label for="inv">Invert <span class="k">I</span></label></div>
+      <div class="seg" id="cmap"><button data-c="0" aria-pressed="true">Grey</button><button data-c="1" aria-pressed="false">Specimen</button><button data-c="2" aria-pressed="false">Hot iron</button></div>
+    </section>
+    <section>
+      <h3>Slab</h3>
+      <div class="lab"><span>Thickness</span><span id="slv">0.2 mm</span></div>
+      <input type="range" id="slab" min="1" max="51" step="2" value="1" aria-label="Slab thickness">
+      <div class="seg" id="slabm"><button data-s="avg" aria-pressed="true">Average</button><button data-s="max" aria-pressed="false">MIP</button><button data-s="min" aria-pressed="false">MinIP</button></div>
+      <p class="note">MinIP turns the sulci and perivascular spaces into a map; average quiets the noise.</p>
+    </section>
+    <section>
+      <h3>3D</h3>
+      <div class="seg" id="mode3"><button data-m="0" aria-pressed="true">Cutaway</button><button data-m="3" aria-pressed="false">Single plane</button><button data-m="1" aria-pressed="false">Planes</button><button data-m="2" aria-pressed="false">Whole brain</button></div>
+      <div id="cutaxRow" hidden><div class="lab"><span>Cut along</span></div><div class="seg" id="cutax"><button data-a="ax" aria-pressed="true">Axial</button><button data-a="co" aria-pressed="false">Coronal</button><button data-a="sa" aria-pressed="false">Sagittal</button></div></div>
+      <div class="lab"><span>Surface threshold</span><span id="isov"></span></div>
+      <input type="range" id="iso" min="10" max="120" value="40" aria-label="Surface threshold">
+      <div class="row"><input type="checkbox" id="lines3" checked><label for="lines3">Plane outlines</label></div>
+      <div class="row"><input type="checkbox" id="spin"><label for="spin">Spin</label></div>
+    </section>
+    <section>
+      <h3>Cine</h3>
+      <div class="row"><button id="play" aria-pressed="false" style="flex:1">Play active pane <span class="k">Space</span></button></div>
+      <div class="lab"><span>Speed</span><span id="spv">20 slices/s</span></div>
+      <input type="range" id="speed" min="2" max="60" value="20" aria-label="Cine speed">
+    </section>
+    <section>
+      <h3>Position</h3>
+      <table id="pos"></table>
+      <button id="share" style="width:100%;margin-top:8px">Copy link to this exact view</button>
+      <h3 style="margin-top:12px">Measurements</h3>
+      <ul id="meas"></ul>
+      <p class="note" id="measNone">Pick Measure and drag across an image.</p>
+    </section>
+    <section>
+      <h3>About the specimen</h3>
+      <p class="note" style="margin-top:0">Whole human brain imaged ex vivo at 7 Tesla for about 100 hours: four single-echo FLASH flip angles (15–30°) fitted with DESPOT1 and resynthesized at 25°, the contrast the authors recommend for anatomy. This page shows their 200 µm downsample, mapped to 8 bits and stored losslessly. Donor: 58-year-old woman without neurological disease; brain fixed in formalin, imaged in Fomblin.</p>
+      <p class="note">Edlow BL, Mareyam A, Horn A, et al. 7 Tesla MRI of the ex vivo human brain at 100 micron resolution. <i>Sci Data</i> 2019;6:244. Data: <a href="https://doi.org/10.5061/dryad.119f80q">doi:10.5061/dryad.119f80q</a>, public domain (CC0).</p>
+      <p class="note">Keys: <span class="k">↑</span><span class="k">↓</span> page · <span class="k">1</span><span class="k">2</span><span class="k">3</span> layouts · <span class="k">Tab</span> next pane · <span class="k">M</span> measure · <span class="k">W</span> window · <span class="k">X</span> crosshair tool</p>
+    </section>
+  </aside>
+</main>
+<script>
+'use strict';
+const NX=632,NY=826,NZ=574,MM=0.2,NXY=NX*NY,PER=16,NF=36;
+const PX=316,PY=413,PZ=287,PXY=PX*PY,PPER=32,NP=9;
+const SLO=10.5,SHI=58.0;
+const sig=v=>SLO+v*(SHI-SLO)/255;
+const OD={"AC":[372.15,340.85,308.38],"PC":[353.92,477.25,321.2],"M":{"acpc":[0.985203,-0.129443,-0.112336,0.120128,0.989019,-0.086086,0.122246,0.071317,0.989934],"hipp":[0.732786,-0.671123,-0.112336,0.665681,0.741254,-0.086086,0.141044,-0.011698,0.989934],"bs":[0.838192,-0.53368,-0.112336,0.526851,0.845587,-0.086086,0.140932,0.012972,0.989934]},"hull":[0,454,324,0,458,324,0,464,328,0,468,332,4,506,314,4,508,326,6,520,314,8,404,306,8,498,230,8,500,230,8,510,234,8,514,238,10,386,318,10,486,226,10,500,218,10,536,312,12,376,320,12,392,364,12,396,372,12,398,374,12,430,248,14,400,384,14,406,388,14,514,390,14,524,388,14,536,238,16,392,384,16,400,392,16,404,394,16,558,382,18,492,196,18,494,196,18,500,404,18,508,404,18,556,394,18,570,356,20,488,192,20,552,404,20,564,398,20,576,344,22,406,412,24,386,404,24,396,412,24,476,424,24,558,194,24,566,208,24,572,406,26,302,306,26,308,290,26,316,328,26,402,420,26,516,178,26,542,180,26,558,184,26,562,188,26,564,418,26,570,198,28,300,290,28,534,174,28,562,182,28,602,364,28,602,378,30,298,280,30,384,418,30,394,426,30,574,188,30,580,420,30,594,406,30,604,386,32,296,274,32,442,448,32,452,448,32,574,182,32,594,412,32,600,406,32,614,342,34,290,272,34,300,346,34,388,430,34,436,454,34,496,448,34,616,380,34,620,336,34,620,350,36,302,358,36,306,362,36,572,172,38,430,460,38,624,386,38,630,340,40,306,374,40,392,170,40,406,164,40,424,462,40,440,466,40,478,466,40,608,418,40,610,416,40,620,400,42,376,436,42,416,462,42,614,416,42,624,400,44,390,162,44,402,156,44,620,412,44,634,388,44,642,328,46,364,174,46,524,132,46,538,132,46,618,184,46,640,378,46,646,332,46,646,346,48,630,200,48,650,338,50,520,124,50,546,126,50,598,450,50,646,384,50,648,372,50,652,346,52,382,150,52,520,120,52,536,120,52,638,192,52,644,220,54,390,142,54,522,116,54,532,116,54,552,120,54,606,158,54,638,186,54,652,384,56,538,114,56,556,118,56,650,204,58,552,114,58,558,116,58,652,198,60,228,352,60,418,496,60,518,106,60,524,106,60,658,210,60,660,382,62,222,350,62,412,496,62,420,500,62,432,116,62,522,506,62,542,106,62,654,190,62,658,394,62,664,370,64,396,490,64,410,498,64,482,104,64,578,118,64,662,200,64,664,386,64,666,372,66,222,368,66,412,502,66,424,506,66,518,514,66,530,512,66,546,102,66,556,502,66,564,108,66,576,114,66,602,478,66,664,198,66,666,206,68,488,96,68,570,108,68,614,474,68,660,186,70,312,152,70,516,520,70,564,506,70,568,504,70,670,204,72,372,122,72,414,510,72,492,90,72,602,488,72,630,138,74,238,202,74,308,148,74,426,98,74,516,526,74,530,524,74,640,142,74,644,454,74,648,152,74,672,198,76,192,354,76,206,372,76,486,86,76,606,492,76,634,134,76,654,156,78,514,532,78,632,478,78,634,476,78,638,134,78,644,140,78,644,464,78,654,152,78,656,446,80,182,338,80,204,378,80,212,210,80,216,204,80,422,90,80,526,532,80,532,530,80,564,518,80,638,476,82,430,86,82,486,536,82,570,518,82,622,116,82,626,118,84,174,322,84,176,310,84,474,538,84,518,538,84,566,522,84,640,482,84,646,474,84,664,156,84,680,194,86,170,326,86,170,340,86,404,522,86,410,86,86,410,524,86,636,120,86,646,478,88,424,80,88,470,542,88,584,90,88,668,156,90,166,350,90,230,170,90,410,528,90,516,544,90,646,124,90,666,458,92,392,522,92,524,544,92,574,528,92,588,522,92,612,510,92,630,108,92,640,494,94,224,166,94,230,162,94,406,530,94,468,548,94,576,80,94,580,528,94,630,106,94,644,494,94,652,126,94,660,136,96,156,350,96,158,358,96,162,366,96,564,74,96,592,84,96,596,86,96,646,118,96,674,152,98,156,362,98,264,136,98,478,552,98,510,552,98,586,530,98,618,514,98,650,494,100,148,342,100,152,358,100,532,60,100,584,76,100,656,490,100,666,478,102,150,360,102,154,368,102,214,158,102,230,440,102,332,502,102,520,56,102,526,552,102,568,540,102,600,528,104,140,306,104,200,164,104,404,538,104,434,548,104,540,58,104,574,540,104,648,504,104,664,128,106,328,504,106,336,508,106,508,558,106,594,74,106,664,126,108,132,316,108,134,332,108,188,168,108,190,166,108,200,158,108,206,154,108,226,448,108,498,560,108,514,50,108,578,66,108,596,536,108,644,512,108,666,490,110,130,322,110,430,552,110,510,48,110,524,558,110,658,502,110,684,470,110,690,462,110,692,456,112,136,224,112,138,220,112,192,158,112,222,452,112,394,540,112,526,48,112,706,194,114,124,314,114,134,220,114,468,44,114,488,564,114,494,564,114,542,50,114,576,60,114,582,62,114,652,106,114,662,116,114,688,148,116,122,322,116,128,230,116,408,58,116,508,564,116,576,550,118,416,54,118,470,40,118,494,566,118,708,186,118,710,428,118,722,240,120,122,226,120,130,210,120,256,480,120,516,40,120,580,56,120,600,546,120,612,68,120,616,540,120,644,526,120,660,108,120,692,146,120,726,256,122,220,462,122,418,50,122,464,38,122,474,568,122,640,530,122,712,436,124,206,456,124,412,50,124,480,34,124,504,36,124,690,138,126,110,326,126,114,230,126,474,570,126,556,44,126,588,54,126,614,546,126,648,528,126,688,134,128,116,214,128,240,480,128,420,562,128,426,564,128,472,32,128,608,60,128,650,528,128,696,480,128,738,350,130,106,336,130,110,226,130,112,218,130,208,464,130,222,472,130,478,30,130,578,560,130,594,556,130,612,550,130,622,546,130,642,536,130,740,354,132,590,50,132,618,64,134,104,346,134,106,350,134,116,202,134,206,118,134,210,116,134,232,482,134,420,566,134,430,568,134,692,132,134,740,380,134,744,358,136,100,342,136,412,42,136,530,32,136,560,38,136,644,80,136,746,354,138,118,192,138,142,418,138,200,116,138,208,112,138,280,82,138,512,28,138,604,558,138,648,538,138,684,506,138,690,500,140,102,214,140,122,184,140,186,124,140,644,542,140,746,382,142,128,174,142,144,426,142,188,120,142,196,114,142,422,570,142,456,26,142,482,22,142,488,22,142,604,560,142,642,544,142,650,80,142,712,478,142,720,466,144,86,306,144,92,342,144,124,404,144,128,410,144,180,124,144,460,24,144,544,30,144,636,548,146,84,312,146,144,432,146,210,102,146,454,24,146,596,564,146,610,560,146,656,82,148,458,22,148,472,20,148,510,22,148,560,572,148,650,76,148,678,520,150,80,314,150,122,168,150,122,412,150,196,106,150,416,572,150,488,18,150,562,30,150,596,566,150,610,562,150,682,518,152,78,306,152,82,336,152,114,402,152,284,68,152,494,580,152,648,72,152,674,526,152,716,484,154,78,322,154,86,350,154,168,466,154,178,116,154,236,504,154,406,570,154,426,576,154,482,16,154,568,30,154,602,566,154,734,460,156,76,318,156,78,330,156,118,164,156,180,476,156,262,72,156,452,20,156,460,18,156,486,582,156,600,40,156,604,42,156,604,566,156,670,90,156,714,490,156,722,480,156,744,442,158,74,310,158,126,154,158,214,90,158,428,578,158,476,582,158,554,24,158,722,482,158,762,386,158,764,376,160,164,470,160,238,510,160,264,68,160,766,374,162,220,84,162,434,580,162,490,584,162,540,582,162,572,576,162,598,36,162,658,76,162,712,132,162,758,216,162,760,224,164,182,484,164,224,506,164,232,510,164,284,60,164,408,574,164,610,42,164,738,466,164,746,454,164,758,210,166,92,390,166,98,400,166,196,94,166,596,34,166,648,66,166,706,508,168,218,80,168,222,78,168,248,68,168,544,18,168,564,22,168,602,36,168,612,42,168,646,64,168,748,178,168,764,218,170,98,166,170,204,86,170,754,448,172,100,412,172,240,518,172,706,512,172,710,508,172,752,180,172,764,430,174,64,310,174,88,174,174,214,78,174,618,44,174,656,70,174,750,172,174,754,454,176,226,72,176,242,66,176,506,8,176,606,36,176,636,560,176,772,226,178,288,52,178,426,584,178,480,6,178,754,174,180,84,170,180,236,520,180,502,6,180,772,424,182,82,170,182,88,162,182,178,496,182,560,18,182,656,68,182,778,234,182,784,380,184,128,460,184,132,464,184,286,50,184,472,4,184,778,226,186,126,460,186,758,460,186,772,436,188,56,310,188,82,162,188,132,468,188,200,76,188,272,52,188,502,4,188,570,20,188,592,28,188,606,34,190,56,334,190,206,72,190,530,8,190,736,138,190,754,468,192,84,154,192,122,462,192,462,4,192,486,2,192,532,8,192,572,20,192,656,66,192,764,456,194,56,354,194,60,204,194,86,150,194,144,482,194,618,40,194,794,356,196,58,370,196,78,158,196,130,472,196,168,500,196,204,70,196,438,8,196,646,58,196,762,168,198,52,222,198,54,356,198,466,2,198,600,30,198,752,150,200,52,350,200,84,428,200,478,0,202,50,214,202,54,202,202,80,150,202,166,502,202,482,0,202,516,4,202,526,6,202,570,18,204,702,532,204,746,140,204,748,142,206,74,422,206,78,428,206,90,136,206,170,506,206,180,510,206,222,58,208,48,206,208,60,176,208,226,56,208,516,4,208,702,534,208,754,148,210,46,208,210,64,410,210,470,0,210,666,70,210,742,134,210,796,224,212,60,170,212,220,56,212,808,360,214,62,164,214,472,0,214,478,0,216,44,202,216,94,126,216,374,580,216,440,4,216,670,72,216,800,224,216,802,232,216,810,358,218,90,128,218,226,52,218,560,14,218,810,376,220,40,324,220,62,158,220,658,62,220,666,68,220,796,206,222,740,130,222,788,440,224,60,158,224,128,98,224,138,92,224,804,220,224,808,238,226,68,144,226,186,64,226,728,522,226,790,440,226,806,222,226,812,354,228,38,214,228,72,138,228,84,128,228,124,98,228,568,16,228,722,528,228,772,468,228,788,444,228,808,228,230,48,408,230,66,144,230,192,60,230,714,534,230,728,524,230,770,472,230,802,206,230,810,240,232,810,232,234,34,344,234,38,192,234,42,180,234,44,402,234,70,444,234,218,50,234,224,48,234,650,54,234,656,58,234,744,508,234,780,458,234,800,200,234,810,226,236,32,314,236,34,354,236,54,426,236,124,94,236,134,88,236,798,196,236,802,202,236,802,414,238,32,344,238,46,170,238,738,518,238,800,198,240,30,318,240,124,494,240,134,86,240,228,46,242,40,402,242,42,410,242,70,450,242,202,54,242,218,48,242,648,52,242,654,56,244,30,354,244,126,498,246,38,180,246,42,172,246,48,428,246,140,80,248,42,420,248,592,600,250,46,162,250,566,608,250,600,598,252,28,370,252,30,380,252,596,600,252,786,454,254,24,318,254,44,164,254,138,78,254,612,594,256,94,108,256,546,614,256,816,222,258,26,372,258,100,102,258,550,614,258,610,596,258,794,182,258,812,390,258,818,230,260,24,358,260,102,100,260,126,506,260,730,534,260,742,520,260,786,456,262,24,368,262,380,8,262,536,616,262,622,592,262,626,590,262,788,174,264,52,442,264,434,610,264,484,618,264,726,538,264,818,220,266,36,176,266,60,136,266,66,130,266,88,110,266,98,102,266,122,506,266,388,6,266,544,616,266,628,590,266,710,548,268,18,314,268,84,476,268,94,486,268,132,512,268,388,6,268,422,608,268,462,618,268,718,544,268,734,532,268,740,524,268,820,232,270,120,506,270,734,532,272,22,222,272,30,414,272,44,436,272,820,224,274,16,298,274,20,370,274,24,398,274,392,6,274,720,544,274,732,534,276,16,332,276,18,358,276,30,186,276,40,432,276,126,512,276,130,514,276,462,620,276,474,622,276,572,614,276,714,548,276,818,216,276,820,234,278,14,310,278,18,244,278,146,520,278,218,44,278,398,6,278,472,622,280,16,350,280,568,616,280,626,38,280,738,526,280,808,416,280,820,234,282,16,356,282,26,408,282,34,424,282,58,132,282,94,490,282,628,594,282,818,216,284,12,300,284,12,314,284,16,246,284,18,222,284,64,126,284,382,8,286,12,326,286,14,348,286,134,518,286,218,44,286,708,552,286,720,544,286,788,454,286,790,450,286,812,204,286,820,228,288,80,480,288,84,484,288,820,232,290,10,312,290,18,216,290,388,8,290,480,624,290,604,26,290,612,30,290,624,598,290,818,218,292,86,486,292,588,20,292,714,548,292,810,200,294,10,330,294,134,518,294,482,624,296,8,308,296,118,510,296,144,66,296,370,12,296,468,624,296,570,16,296,580,18,296,818,222,300,142,66,300,384,10,300,626,598,300,642,48,302,126,514,302,210,46,304,6,306,304,10,352,304,114,508,304,478,624,304,806,196,306,108,504,306,142,66,306,166,58,306,220,44,306,380,12,306,458,624,306,522,8,306,536,10,306,650,54,306,780,158,308,76,480,308,810,208,310,374,14,310,514,8,310,638,592,314,150,64,314,166,58,316,472,624,316,766,144,318,4,310,318,4,324,318,8,250,318,470,624,320,6,266,320,448,624,322,8,244,322,78,482,322,182,54,322,806,206,324,6,348,324,10,366,324,170,58,326,60,122,326,192,52,326,416,618,326,460,624,326,576,20,326,784,162,328,62,120,328,66,116,328,456,624,328,802,200,330,4,266,330,36,436,330,68,114,330,782,160,332,38,440,332,46,452,332,54,462,332,62,470,332,120,510,332,196,52,332,566,18,332,764,142,334,6,244,334,76,108,334,82,104,334,564,18,336,768,146,336,778,156,336,782,162,338,6,240,338,510,10,340,20,400,340,440,622,340,504,10,342,4,250,342,24,412,342,50,458,342,66,472,344,2,264,344,10,208,344,12,200,344,14,382,344,96,496,344,520,12,346,2,264,346,18,184,346,96,496,346,146,522,346,202,54,348,4,246,348,10,206,348,30,160,348,170,62,348,584,610,350,2,262,350,10,206,352,12,200,352,12,376,352,24,172,354,24,412,354,38,150,354,94,494,354,656,60,356,4,342,356,28,420,356,452,12,356,460,12,358,12,376,358,136,516,358,638,48,358,650,56,360,14,382,360,30,420,360,76,476,360,176,62,360,616,38,364,552,618,364,614,38,366,4,344,366,22,402,366,38,426,366,70,114,366,84,102,366,184,62,366,432,16,366,612,38,366,634,48,366,638,50,368,4,340,368,22,400,368,76,108,368,84,102,368,436,620,368,502,14,370,94,488,370,372,604,370,400,612,370,458,14,370,488,14,372,82,104,372,156,72,374,6,352,374,8,358,374,88,100,374,454,622,376,42,146,376,86,102,376,90,480,376,378,606,378,4,242,378,6,348,378,28,404,378,82,472,378,514,18,380,10,356,380,48,140,380,164,72,380,460,622,382,8,346,382,100,96,384,4,244,384,6,236,384,12,354,384,18,200,384,32,404,384,40,154,384,42,418,384,50,428,384,84,106,384,92,100,384,106,94,384,162,74,384,448,620,386,4,254,386,12,350,386,40,414,386,50,140,386,172,72,386,384,606,386,408,612,388,6,240,388,22,194,388,38,408,388,42,414,388,90,104,388,418,614,388,428,616,388,460,620,390,6,244,390,40,408,390,50,142,390,100,100,390,108,96,392,16,212,392,42,154,392,412,612,394,6,256,394,52,142,394,444,618,394,650,64,396,18,212,396,24,198,396,40,162,396,434,616,396,448,618,398,392,606,398,436,616,398,450,20,400,10,244,400,14,228,400,44,158,400,88,118,400,112,102,400,640,60,402,10,260,402,14,232,402,22,210,402,48,156,402,52,152,402,102,110,402,624,54,402,678,570,404,436,614,404,638,60,406,18,226,406,26,206,406,48,162,406,100,116,406,156,84,406,408,608,406,424,612,406,444,614,408,58,154,408,146,90,408,154,86,410,24,332,410,26,338,410,360,594,410,426,610,410,506,24,410,530,28,410,620,56,412,26,334,412,92,130,412,152,90,412,656,584,414,522,28,416,66,160,418,100,132,418,158,92,420,32,332,420,76,156,420,80,152,420,142,104,420,368,594,420,744,496,422,22,276,422,460,24,422,490,26,422,524,32,424,22,266,424,40,218,424,140,110,424,464,24,424,470,24,424,638,592,424,734,512,426,26,252,426,114,132,426,438,28,426,506,30,426,630,594,428,26,260,428,26,274,428,30,244,428,344,584,428,382,594,430,28,260,430,30,286,430,54,212,430,160,104,430,340,582,430,448,28,430,628,594,432,32,256,432,148,114,432,382,592,434,32,278,434,34,286,434,38,250,434,344,582,434,368,588,436,36,270,436,150,118,436,450,30,436,778,216,438,44,256,438,706,548,438,716,538,440,60,354,440,450,32,440,708,546,440,744,486,442,48,270,442,644,588,442,680,568,442,714,540,444,56,332,444,60,344,444,64,352,444,452,34,444,732,134,444,738,498,446,60,338,446,64,348,446,268,544,446,350,578,446,620,592,446,686,564,446,716,536,446,720,530,446,780,256,448,60,326,448,656,582,448,688,562,448,712,540,450,60,304,450,64,278,450,64,332,450,66,342,450,676,570,450,716,120,450,736,140,450,778,242,452,68,330,452,300,558,452,346,574,452,358,576,452,624,590,452,666,576,452,684,564,452,730,134,454,268,540,454,640,586,454,648,584,454,678,568,454,728,514,454,730,510,454,756,166,454,776,232,456,626,588,458,318,562,458,642,584,460,272,538,460,286,546,460,484,42,460,688,558,460,702,112,460,716,122,460,726,132,462,702,544,462,706,540,462,730,504,462,736,492,462,754,166,462,758,172,464,478,44,464,662,574,464,714,530,466,280,538,466,340,564,466,708,536,466,720,128,468,272,532,468,486,46,468,662,572,468,708,118,470,322,556,470,342,562,470,496,50,470,704,538,472,244,512,472,250,516,472,308,548,472,332,558,472,492,50,472,698,114,472,748,162,474,242,508,474,336,558,474,712,526,474,722,508,476,612,578,476,622,578,476,644,574,476,768,238,478,230,490,478,760,188,478,766,226,480,290,532,480,634,574,480,676,558,480,762,200,482,684,114,482,690,116,482,718,508,482,758,186,482,760,194,484,632,572,484,748,168,486,408,562,486,610,572,486,668,560,488,288,524,488,306,534,488,654,564,488,762,226,490,674,554,490,756,190,492,344,64,492,668,556,492,680,548,492,756,194,494,298,524,494,712,136,494,734,156,494,760,230,496,272,504,496,280,510,496,330,74,496,334,72,496,344,546,496,352,548,496,618,564,496,690,534,496,708,134,496,740,164,498,348,546,498,632,562,498,642,560,498,650,558,498,766,402,500,326,534,500,334,76,500,346,70,502,298,516,502,708,138,502,724,152,502,744,176,502,756,228,502,766,396,504,672,544,504,700,134,504,736,166,504,754,218,506,276,494,506,354,542,506,378,68,506,382,68,506,650,552,506,658,550,506,688,130,506,716,148,508,306,514,508,664,546,508,682,530,508,744,186,508,750,206,508,752,222,510,682,130,510,696,136,512,672,536,512,674,534,512,764,394,514,340,528,514,344,530,514,708,148,514,764,388,516,744,202,516,746,214,516,760,396,518,640,544,518,694,142,520,356,530,520,366,532,520,642,542,520,732,180,520,736,188,520,742,208,522,282,474,522,656,534,522,666,524,522,682,140,522,688,142,524,348,522,524,352,524,524,646,536,524,698,150,524,718,166,524,738,204,526,292,478,526,346,518,526,650,532,526,708,160,526,736,204,526,760,382,528,348,516,528,352,518,528,632,534,528,726,182,528,728,186,528,732,198,530,288,466,530,686,150,532,302,478,532,642,526,532,720,180,532,732,214,532,754,374,534,292,462,534,300,472,534,712,174,536,710,176,536,718,188,536,728,212,538,694,164,538,724,206,538,748,370,540,306,466,540,310,470,540,702,176,540,708,184,542,304,456,542,476,100,542,686,166,542,716,202,542,744,372,544,680,166,544,702,188,544,716,214,546,688,176,546,700,192,546,738,362,546,740,384,548,318,460,548,678,172,550,676,176,550,684,184,550,698,204,550,734,374,552,328,462,552,730,360,554,340,470,554,664,180,554,688,208,554,692,216,556,668,192,556,674,198,556,682,210,556,720,368,558,402,106,558,710,386,558,716,330,558,718,350,560,402,108,560,704,288,560,712,326,562,690,264,562,706,312,562,708,342,564,406,114,564,412,114,564,652,444,564,692,390,564,702,326,566,406,118,566,630,460,566,684,390,566,688,288,566,694,306,566,696,316,568,336,174,568,354,144,568,512,140,568,538,148,568,566,158,568,586,486,568,598,478,568,652,432,568,660,244,568,676,386,568,682,288,568,688,306,568,690,330,570,344,164,570,498,142,570,524,148,570,546,154,570,564,494,570,574,170,570,582,484,570,604,188,570,632,446,570,668,290,570,674,304,570,678,318,570,678,332,572,342,202,572,342,242,572,344,174,572,348,264,572,352,156,572,358,150,572,414,136,572,418,136,572,440,138,572,456,140,572,476,506,572,480,144,572,484,506,572,508,150,572,518,502,572,528,500,572,532,162,572,558,490,572,566,186,572,568,188,572,568,486,572,606,460,572,618,268,572,632,436,572,638,430,572,642,314,572,642,424,572,646,322,572,648,412,572,656,384]};
+let F=null,P=null;const fullOK=new Uint8Array(NF);let prevOK=false,fullCount=0,fullFail=false,dataVer=0;
+const S={x:0,y:0,z:0,lo:15,hi:175,inv:false,cmap:0,neuro:false,xh:true,smooth:true,tool:'nav',slab:1,slabm:'avg',layout:'l4',act:'ax',mode3:0,iso:40,lines3:true,hr:true,hh:{ax:0,co:0,sa:0},cutAx:'ax',lastCut:0,Mfree:null,ori:'acpc',pitch:0,roll:0,yaw:0,marks:false};
+const $=id=>document.getElementById(id);
+const COL={ax:'#e07a5f',co:'#5fb3a8',sa:'#e9c39b'};
+const NAME={ax:'Axial',co:'Coronal',sa:'Sagittal'};
+const cl=(v,a,b)=>v<a?a:v>b?b:v;
+
+/* ---------- orientation ----------
+   Native index space is [z S→I, y A→P, x R→L]. An orientation is a rotation M (rows: native axis, cols: aligned axis)
+   about origin o; aligned voxel idx i maps to native n = o + M·(amin + i). */
+const ORI={};
+const mul3=(a,b)=>{const o=new Array(9);for(let r=0;r<3;r++)for(let c=0;c<3;c++)o[r*3+c]=a[r*3]*b[c]+a[r*3+1]*b[3+c]+a[r*3+2]*b[6+c];return o};
+const rad=d=>d*Math.PI/180;
+const rPitch=t=>{const c=Math.cos(rad(t)),s=Math.sin(rad(t));return[c,-s,0,s,c,0,0,0,1]};
+const rRoll=t=>{const c=Math.cos(rad(t)),s=Math.sin(rad(t));return[c,0,-s,0,1,0,s,0,c]};
+const rYaw=t=>{const c=Math.cos(rad(t)),s=Math.sin(rad(t));return[1,0,0,0,c,-s,0,s,c]};
+function toNative(iz,iy,ix){const M=ORI.M,o=ORI.o,a0=ORI.amin[0]+iz,a1=ORI.amin[1]+iy,a2=ORI.amin[2]+ix;
+  return[o[0]+M[0]*a0+M[1]*a1+M[2]*a2,o[1]+M[3]*a0+M[4]*a1+M[5]*a2,o[2]+M[6]*a0+M[7]*a1+M[8]*a2]}
+function toAligned(n){const M=ORI.M,o=ORI.o,d=[n[0]-o[0],n[1]-o[1],n[2]-o[2]];
+  return[M[0]*d[0]+M[3]*d[1]+M[6]*d[2]-ORI.amin[0],M[1]*d[0]+M[4]*d[1]+M[7]*d[2]-ORI.amin[1],M[2]*d[0]+M[5]*d[1]+M[8]*d[2]-ORI.amin[2]]}
+function buildOri(){
+  const tuned=S.pitch||S.roll||S.yaw;
+  const base=S.ori==='scan'?[1,0,0,0,1,0,0,0,1]:OD.M[S.ori];
+  ORI.M=S.Mfree?S.Mfree.slice():tuned?mul3(base,mul3(rPitch(S.pitch),mul3(rRoll(S.roll),rYaw(S.yaw)))):base.slice();
+  ORI.ident=!S.Mfree&&S.ori==='scan'&&!tuned;
+  if(ORI.ident){ORI.o=[0,0,0];ORI.amin=[0,0,0];ORI.dims=[NZ,NY,NX]}
+  else{ORI.o=OD.AC.slice();ORI.amin=[0,0,0];const mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];
+    const H=OD.hull;for(let i=0;i<H.length;i+=3){const a=toAligned([H[i],H[i+1],H[i+2]]);for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],a[k]);mx[k]=Math.max(mx[k],a[k])}}
+    ORI.amin=mn.map(v=>Math.floor(v)-12);ORI.dims=mx.map((v,i)=>Math.ceil(v)+12-ORI.amin[i]+1)} // grid hugs the brain, 2.4 mm margin
+  ORI.key=S.Mfree?'free:'+S.Mfree.map(v=>v.toFixed(5)).join(':'):[S.ori,S.pitch,S.roll,S.yaw].join();
+  // hull in world coordinates for 3D framing
+  const H=OD.hull,hw=new Float32Array(H.length);const c=worldCtr();
+  for(let i=0;i<H.length;i+=3){const a=toAligned([H[i],H[i+1],H[i+2]]);hw[i]=(a[2]-c[2])*MM;hw[i+1]=-(a[0]-c[0])*MM;hw[i+2]=-(a[1]-c[1])*MM}
+  ORI.hull=hw;let mn=[1e9,1e9,1e9],mx=[-1e9,-1e9,-1e9];for(let i=0;i<hw.length;i+=3)for(let k=0;k<3;k++){mn[k]=Math.min(mn[k],hw[i+k]);mx[k]=Math.max(mx[k],hw[i+k])}
+  ORI.target=[(mn[0]+mx[0])/2,(mn[1]+mx[1])/2,(mn[2]+mx[2])/2];
+}
+const worldCtr=()=>[(ORI.dims[0]-1)/2,(ORI.dims[1]-1)/2,(ORI.dims[2]-1)/2];
+function setOrientation(apply){ // keeps the crosshair on the same anatomical point
+  const n=ORI.M?toNative(S.z,S.y,S.x):null;apply();buildOri();
+  if(n){const a=toAligned(n);S.z=cl(Math.round(a[0]),0,ORI.dims[0]-1);S.y=cl(Math.round(a[1]),0,ORI.dims[1]-1);S.x=cl(Math.round(a[2]),0,ORI.dims[2]-1)}
+  for(const k in panes){const q=panes[k];resizeOff(q);q.zoom=0;q.rot=0;q.cx=PL[k].w/2;q.cy=PL[k].h/2}
+  syncOriUI();moved();
+}
+
+/* ---------- planes ---------- */
+const PL={
+ ax:{get w(){return ORI.dims[2]},get h(){return ORI.dims[1]},get n(){return ORI.dims[0]},get s(){return S.z},set s(v){S.z=v}},
+ co:{get w(){return ORI.dims[2]},get h(){return ORI.dims[0]},get n(){return ORI.dims[1]},get s(){return S.y},set s(v){S.y=v}},
+ sa:{get w(){return ORI.dims[1]},get h(){return ORI.dims[0]},get n(){return ORI.dims[2]},get s(){return S.x},set s(v){S.x=v}}
+};
+function vox2img(p){const W=ORI.dims[2];
+  if(p==='ax')return[S.neuro?W-1-S.x:S.x,S.y];
+  if(p==='co')return[S.neuro?W-1-S.x:S.x,S.z];
+  return[S.y,S.z];}
+function img2idx(p,u,v){const W=ORI.dims[2];u=Math.floor(u);v=Math.floor(v);
+  if(p==='ax')return[S.z,v,S.neuro?W-1-u:u];if(p==='co')return[v,S.y,S.neuro?W-1-u:u];return[v,u,S.x]}
+function img2vox(p,u,v){const[z,y,x]=img2idx(p,u,v);S.z=cl(z,0,ORI.dims[0]-1);S.y=cl(y,0,ORI.dims[1]-1);S.x=cl(x,0,ORI.dims[2]-1)}
+
+/* ---------- sampling ---------- */
+function samp(z,y,x){ // trilinear in native index space; full data where loaded, else preview
+  if(!(z>=0&&y>=0&&x>=0&&z<=NZ-1&&y<=NY-1&&x<=NX-1))return 0;
+  let z0=z|0,y0=y|0,x0=x|0;
+  if(F&&fullOK[z0>>4]&&fullOK[Math.min(z0+1,NZ-1)>>4]){
+    const z1=z0<NZ-1?1:0,y1=y0<NY-1?NX:0,x1=x0<NX-1?1:0,fz=z-z0,fy=y-y0,fx=x-x0,i=z0*NXY+y0*NX+x0,j=i+z1*NXY;
+    const a=F[i]+(F[i+x1]-F[i])*fx,b=F[i+y1]+(F[i+y1+x1]-F[i+y1])*fx,c=F[j]+(F[j+x1]-F[j])*fx,d=F[j+y1]+(F[j+y1+x1]-F[j+y1])*fx;
+    const e=a+(b-a)*fy,f=c+(d-c)*fy;return e+(f-e)*fz}
+  if(!P)return 0;
+  z=cl((z+0.5)/2-0.5,0,PZ-1);y=cl((y+0.5)/2-0.5,0,PY-1);x=cl((x+0.5)/2-0.5,0,PX-1);z0=z|0;y0=y|0;x0=x|0;
+  const z1=z0<PZ-1?1:0,y1=y0<PY-1?PX:0,x1=x0<PX-1?1:0,fz=z-z0,fy=y-y0,fx=x-x0,i=z0*PXY+y0*PX+x0,j=i+z1*PXY;
+  const a=P[i]+(P[i+x1]-P[i])*fx,b=P[i+y1]+(P[i+y1+x1]-P[i+y1])*fx,c=P[j]+(P[j+x1]-P[j])*fx,d=P[j+y1]+(P[j+y1+x1]-P[j+y1])*fx;
+  const e=a+(b-a)*fy,f=c+(d-c)*fy;return e+(f-e)*fz}
+function valA(iz,iy,ix){const n=toNative(iz,iy,ix);return Math.round(samp(n[0],n[1],n[2]))}
+let BI=null; // brightness field on a 2.4 mm grid: [nx,ny,nz,Uint8Array]
+function biasAt(n){if(!BI)return 110;const[bx,by,bz,b]=BI,f=v=>(v-0.5)/12;const x=cl(Math.round(f(n[2])),0,bx-1),y=cl(Math.round(f(n[1])),0,by-1),z=cl(Math.round(f(n[0])),0,bz-1);return Math.max(b[(z*by+y)*bx+x],15)}
+function surfA(iz,iy,ix){const n=toNative(iz,iy,ix);return samp(n[0],n[1],n[2])*110/biasAt(n)}
+
+/* ---------- slice extraction ---------- */
+function extNative(p,s,out){
+  if(p==='ax'){const z=s;
+    if(F&&fullOK[z>>4]){out.set(F.subarray(z*NXY,z*NXY+NXY));return}
+    if(!P){out.fill(0);return}
+    const b=Math.min(z>>1,PZ-1)*PXY;
+    for(let y=0;y<NY;y++){const r=b+Math.min(y>>1,PY-1)*PX,o=y*NX;for(let x=0;x<NX;x++)out[o+x]=P[r+(x>>1)]}
+  }else if(p==='co'){const y=s;
+    for(let z=0;z<NZ;z++){const o=z*NX;
+      if(F&&fullOK[z>>4]){const b=z*NXY+y*NX;out.set(F.subarray(b,b+NX),o)}
+      else if(P){const r=Math.min(z>>1,PZ-1)*PXY+Math.min(y>>1,PY-1)*PX;for(let x=0;x<NX;x++)out[o+x]=P[r+(x>>1)]}
+      else out.fill(0,o,o+NX)}
+  }else{const x=s;
+    for(let z=0;z<NZ;z++){const o=z*NY;
+      if(F&&fullOK[z>>4]){let b=z*NXY+x;for(let y=0;y<NY;y++,b+=NX)out[o+y]=F[b]}
+      else if(P){const b=Math.min(z>>1,PZ-1)*PXY+Math.min(x>>1,PX-1);for(let y=0;y<NY;y++)out[o+y]=P[b+Math.min(y>>1,PY-1)*PX]}
+      else out.fill(0,o,o+NY)}}
+}
+function extObl(p,s,out){
+  const M=ORI.M,w=PL[p].w,h=PL[p].h;
+  const col=c=>[M[c],M[3+c],M[6+c]];
+  let n0,du,dv;
+  if(p==='ax'){n0=toNative(s,0,0);du=col(2);dv=col(1)}
+  else if(p==='co'){n0=toNative(0,s,0);du=col(2);dv=col(0)}
+  else{n0=toNative(0,0,s);du=col(1);dv=col(0)}
+  for(let v=0;v<h;v++){let z=n0[0]+dv[0]*v,y=n0[1]+dv[1]*v,x=n0[2]+dv[2]*v;const o=v*w;
+    for(let u=0;u<w;u++){out[o+u]=samp(z,y,x)+0.5;z+=du[0];y+=du[1];x+=du[2]}}
+}
+const ext=(p,s,out)=>ORI.ident?extNative(p,s,out):extObl(p,s,out);
+const bufs={};
+const buf=(k,n,T)=>{let b=bufs[k];if(!b||b.length!==n||!(b instanceof T))b=bufs[k]=new T(n);return b};
+function sliceImg(p,raw){
+  const pl=PL[p],n=pl.w*pl.h;
+  const out=raw||buf(p+'o',n,Uint8Array);
+  if(raw||S.slab<=1)ext(p,pl.s,out);
+  else{
+    const half=(S.slab-1)>>1,t=buf(p+'t',n,Uint8Array),a=buf(p+'a',n,Uint16Array),m=S.slabm;let cnt=0;
+    const step=ORI.ident?1:Math.max(1,Math.round(S.slab/13)); // oblique slabs sample every few slices to stay interactive
+    if(m==='avg')a.fill(0);else a.fill(m==='max'?0:255);
+    for(let k=-half;k<=half;k+=step){const s=pl.s+k;if(s<0||s>=pl.n)continue;ext(p,s,t);cnt++;
+      if(m==='avg')for(let i=0;i<n;i++)a[i]+=t[i];
+      else if(m==='max')for(let i=0;i<n;i++){if(t[i]>a[i])a[i]=t[i]}
+      else for(let i=0;i<n;i++){if(t[i]<a[i])a[i]=t[i]}}
+    if(m==='avg')for(let i=0;i<n;i++)out[i]=a[i]/cnt;else for(let i=0;i<n;i++)out[i]=a[i];
+  }
+  if(!raw&&S.neuro&&p!=='sa'){const w=pl.w;for(let r=0;r<pl.h;r++){const o=r*w;out.subarray(o,o+w).reverse()}}
+  return out;
+}
+
+/* ---------- colour ---------- */
+const lut=new Uint32Array(256);
+function cmapRGB(t,c){
+  if(c===1)return[Math.min(1,1.08*t),Math.min(1,0.99*Math.pow(t,1.08)),Math.min(1,0.9*Math.pow(t,1.25))];
+  if(c===2)return[cl(t*2.6,0,1),cl(t*2.6-0.9,0,1),cl(t*3-2,0,1)];
+  return[t,t,t];
+}
+function buildLut(){const lo=S.lo,hi=Math.max(S.lo+1,S.hi);
+  for(let v=0;v<256;v++){let t=cl((v-lo)/(hi-lo),0,1);if(S.inv)t=1-t;const c=cmapRGB(t,S.cmap);
+    lut[v]=(255<<24)|(Math.round(c[2]*255)<<16)|(Math.round(c[1]*255)<<8)|Math.round(c[0]*255)}}
+
+/* ---------- 100 µm detail ----------
+   Straight AC–PC planes only: pre-cut AVIF sheets of four 0.1 mm slices each (data/hr/<plane>/NNNN.avif).
+   100 µm slice k sits at aligned coordinate amin + k/2 - 0.25 (200 µm units), so 200 µm slice s holds k = 2s and 2s+1. */
+const HR={ax:{n:1250,w:1286,h:1708},co:{n:1708,w:1286,h:1250},sa:{n:1286,w:1708,h:1250}},HPER=4;
+let hrOK=location.protocol!=='file:',hrFail=0,hrVer=0;
+const hrCache=new Map(),hc=document.createElement('canvas'),hctx=hc.getContext('2d',{willReadFrequently:true});
+const hrActive=()=>S.hr&&hrOK&&!S.Mfree&&S.ori==='acpc'&&!S.pitch&&!S.roll&&!S.yaw&&S.slab<=1;
+function hrGet(p,f){const k=p+f;let e=hrCache.get(k);if(e){hrCache.delete(k);hrCache.set(k,e);return e}
+  if(f<0||f*HPER>=HR[p].n)return null;
+  e={img:null};hrCache.set(k,e);
+  e.p=fetch(`data/hr/${p}/${String(f).padStart(4,'0')}.avif`).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()})
+    .then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'}))
+    .then(bmp=>{const w=bmp.width,h=bmp.height;hc.width=w;hc.height=h;hctx.drawImage(bmp,0,0);bmp.close&&bmp.close();const d=hctx.getImageData(0,0,w,h).data,o=new Uint8Array(w*h);
+      for(let i=0,j=0;i<o.length;i++,j+=4)o[i]=d[j];e.img=o;hrVer++;sched()})
+    .catch(()=>{hrCache.delete(k);if(++hrFail>3){hrOK=false;syncHrNote()}sched()});
+  while(hrCache.size>12)hrCache.delete(hrCache.keys().next().value);
+  return e}
+function hrIndex(p){return 2*PL[p].s+(S.hh[p]||0)}
+function syncHrNote(){const n=$('hrNote');if(!n)return;n.textContent=!hrOK?'100 µm slices could not be loaded here (they need the page served over the web, not opened as a file).':
+  hrActive()?'Showing 0.1 mm slices in the straight AC–PC planes. Paging now moves 0.1 mm at a time.':'100 µm slices exist for the straight AC–PC planes with no slab; switch to AC–PC to see them.'}
+
+/* ---------- panes ---------- */
+const panes={};
+for(const p of['ax','co','sa']){
+  const el=$('p-'+p),cv=el.querySelector('canvas');const off=document.createElement('canvas');
+  panes[p]={p,el,cv,ctx:cv.getContext('2d'),off,octx:off.getContext('2d'),zoom:0,cx:0,cy:0,W:1,H:1,tag:el.querySelector('.tag'),rd:el.querySelector('.rd'),key:''};
+}
+function resizeOff(q){const pl=PL[q.p];if(q.off.width!==pl.w||q.off.height!==pl.h||!q.id){q.off.width=pl.w;q.off.height=pl.h;q.id=q.octx.createImageData(pl.w,pl.h);q.u32=new Uint32Array(q.id.data.buffer);q.key=''}}
+const meas=[];let measDraft=null;
+function fitScale(q){const pl=PL[q.p];return Math.min(q.W/pl.w,q.H/pl.h)*0.97}
+function scale(q){return q.zoom?q.zoom:fitScale(q)}
+function toScreen(q,u,v){const s=scale(q),c=Math.cos(q.rot),n=Math.sin(q.rot),x=(u-q.cx)*s,y=(v-q.cy)*s;return[x*c-y*n+q.W/2,x*n+y*c+q.H/2]}
+function toImg(q,sx,sy){const s=scale(q),c=Math.cos(q.rot),n=Math.sin(q.rot),x=sx-q.W/2,y=sy-q.H/2;return[(x*c+y*n)/s+q.cx,(-x*n+y*c)/s+q.cy]}
+function anchor(q,u,v,sx,sy){const s=scale(q),c=Math.cos(q.rot),n=Math.sin(q.rot),x=sx-q.W/2,y=sy-q.H/2;q.cx=u-(x*c+y*n)/s;q.cy=v-(-x*n+y*c)/s}
+// image axes of each pane: which aligned axis (0 z, 1 y, 2 x) runs along image u and v, and the sign of u
+const AXMAP={ax:[2,1],co:[2,0],sa:[1,0]};
+const sgnU=p=>p!=='sa'&&S.neuro?-1:1;
+function imgToIdxF(p,u,v){const W=ORI.dims[2];u-=0.5;v-=0.5;if(p==='ax')return[S.z,v,S.neuro?W-1-u:u];if(p==='co')return[v,S.y,S.neuro?W-1-u:u];return[v,u,S.x]}
+function idxToImgF(p,a){const W=ORI.dims[2];if(p==='ax')return[(S.neuro?W-1-a[2]:a[2])+0.5,a[1]+0.5];if(p==='co')return[(S.neuro?W-1-a[2]:a[2])+0.5,a[0]+0.5];return[a[1]+0.5,a[0]+0.5]}
+// anatomical label for a screen direction, in AC–PC terms
+function dirLabel(q,dx,dy){const c=Math.cos(q.rot),n=Math.sin(q.rot),iu=dx*c+dy*n,iv=-dx*n+dy*c,[cu,cv]=AXMAP[q.p],g=sgnU(q.p),M=ORI.M;
+  const nd=[0,1,2].map(r=>iu*g*M[r*3+cu]+iv*M[r*3+cv]),A=OD.M.acpc,a=[0,1,2].map(k=>A[k]*nd[0]+A[3+k]*nd[1]+A[6+k]*nd[2]);
+  const L=[[a[2],'L','R'],[a[1],'P','A'],[a[0],'I','S']].map(([v,P,N])=>[Math.abs(v),v>0?P:N]).sort((x,y)=>y[0]-x[0]);return L[0][1]+(L[1][0]>0.34?L[1][1]:'')}
+function sizePane(q){const r=q.cv.getBoundingClientRect(),d=devicePixelRatio||1;q.W=Math.max(1,Math.round(r.width*d));q.H=Math.max(1,Math.round(r.height*d));q.cv.width=q.W;q.cv.height=q.H;q.d=d}
+let lutVer=0;
+function paneKey(q){q.hrWant=null;let hk='';
+  if(hrActive()){const k=hrIndex(q.p),f=k>>2,e=hrCache.get(q.p+f);q.hrWant={k,f};hk=e&&e.img?'H'+k:'h'+k}
+  q.hrShow=hk[0]==='H';return[ORI.key,PL[q.p].s,S.slab,S.slabm,S.neuro,dataVer,lutVer,hk].join('|')}
+function renderHR(q){const H=HR[q.p],e=hrCache.get(q.p+q.hrWant.f),r=q.hrWant.k&3,n=H.w*H.h;
+  if(!q.offHR||q.offHR.width!==H.w||q.offHR.height!==H.h){q.offHR=document.createElement('canvas');q.offHR.width=H.w;q.offHR.height=H.h;q.hctx=q.offHR.getContext('2d');q.idHR=q.hctx.createImageData(H.w,H.h);q.u32HR=new Uint32Array(q.idHR.data.buffer)}
+  const src=e.img.subarray(r*n,(r+1)*n),u=q.u32HR,flip=S.neuro&&q.p!=='sa',w=H.w;
+  if(flip){for(let y=0;y<H.h;y++){const o=y*w;for(let x=0;x<w;x++)u[o+x]=lut[src[o+w-1-x]]}}else for(let i=0;i<n;i++)u[i]=lut[src[i]];
+  q.hctx.putImageData(q.idHR,0,0)}
+function renderImg(q){resizeOff(q);const im=sliceImg(q.p),u=q.u32;for(let i=0;i<im.length;i++)u[i]=lut[im[i]];q.octx.putImageData(q.id,0,0)}
+function niceBar(mmPerPx){const want=mmPerPx*110;const opts=[0.5,1,2,5,10,20,50];let b=opts[0];for(const o of opts)if(o<=want)b=o;return b}
+const f1=v=>Math.abs(v).toFixed(1);
+// scanner (RAS) mm from the file's affine
+const rasX=x=>51.35-0.2*x,rasY=y=>-70.7+0.2*(NY-1-y),rasZ=z=>65.231-0.2*z;
+const lab=(v,p,n)=>`${v>=0?p:n} ${f1(v)} mm`;
+function acpcOf(n){const M=OD.M.acpc,d=[n[0]-OD.AC[0],n[1]-OD.AC[1],n[2]-OD.AC[2]];
+  return[(M[0]*d[0]+M[3]*d[1]+M[6]*d[2])*MM,(M[1]*d[0]+M[4]*d[1]+M[7]*d[2])*MM,(M[2]*d[0]+M[5]*d[1]+M[8]*d[2])*MM]} // [inferior+, posterior+, left+]
+function sliceLabel(p){
+  if(ORI.ident){return p==='ax'?lab(rasZ(S.z),'S','I'):p==='co'?lab(rasY(S.y),'A','P'):lab(rasX(S.x),'R','L')}
+  const hf=hrActive()?(S.hh[p]||0)/2-0.25:0,a=(p==='ax'?ORI.amin[0]+S.z:p==='co'?ORI.amin[1]+S.y:ORI.amin[2]+S.x)*MM+hf*MM;
+  const L=(v,P,N)=>hf?`${v>=0?P:N} ${Math.abs(v).toFixed(2)} mm`:lab(v,P,N);
+  return(p==='ax'?L(-a,'S','I'):p==='co'?L(-a,'A','P'):L(-a,'R','L'))+' from AC';
+}
+function markers(q){ // AC / PC dots when they lie within about a voxel of this slice
+  if(!S.marks)return[];const out=[];
+  for(const[nm,n]of[['AC',OD.AC],['PC',OD.PC]]){const a=toAligned(n);
+    const s=q.p==='ax'?a[0]:q.p==='co'?a[1]:a[2];if(Math.abs(s-PL[q.p].s)>4)continue;
+    const W=ORI.dims[2];const u=q.p==='sa'?a[1]:(S.neuro?W-1-a[2]:a[2]),v=q.p==='ax'?a[1]:a[0];out.push([nm,u,v])}
+  return out}
+function draw(q){
+  if(q.el.hidden||q.el.offsetParent===null)return;
+  const k=paneKey(q);if(k!==q.key){if(q.hrShow)renderHR(q);else renderImg(q);q.key=k}
+  if(q.hrWant&&!q.hrShow){clearTimeout(q.hrT);const w=q.hrWant;q.hrT=setTimeout(()=>{hrGet(q.p,w.f)},140)}
+  else if(q.hrShow){const f=q.hrWant.f;setTimeout(()=>{hrGet(q.p,f+1);hrGet(q.p,f-1)},300)}
+  const c=q.ctx,pl=PL[q.p],s=scale(q),d=q.d;
+  c.setTransform(1,0,0,1,0,0);const z0=lut[0];c.fillStyle=`rgb(${z0&255},${z0>>8&255},${z0>>16&255})`;c.fillRect(0,0,q.W,q.H);
+  c.imageSmoothingEnabled=S.smooth;c.imageSmoothingQuality='high';
+  c.save();c.translate(q.W/2,q.H/2);c.rotate(q.rot);c.scale(s,s);c.translate(-q.cx,-q.cy);if(q.hrShow)c.drawImage(q.offHR,0,0,pl.w,pl.h);else c.drawImage(q.off,0,0);c.restore();
+  c.lineWidth=1.6*d;c.font=`600 ${12*d}px Manrope,system-ui,sans-serif`;c.textAlign='left';c.textBaseline='alphabetic';
+  const list=meas.filter(m=>m.p===q.p&&m.s===pl.s&&m.neuro===S.neuro&&m.ori===ORI.key);if(measDraft&&measDraft.p===q.p)list.push(measDraft);
+  for(const m of list){const a=toScreen(q,m.a[0],m.a[1]),b=toScreen(q,m.b[0],m.b[1]);
+    c.strokeStyle='#ffe066';c.beginPath();c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1]);c.stroke();
+    for(const e of[a,b]){c.beginPath();c.arc(e[0],e[1],2.5*d,0,7);c.fillStyle='#ffe066';c.fill()}
+    const L=Math.hypot(m.b[0]-m.a[0],m.b[1]-m.a[1])*MM;c.fillStyle='#ffe066';c.strokeStyle='#000';c.lineWidth=3*d;
+    const t=L.toFixed(1)+' mm';c.strokeText(t,b[0]+6*d,b[1]-6*d);c.fillText(t,b[0]+6*d,b[1]-6*d);c.lineWidth=1.6*d}
+  for(const[nm,u,v]of markers(q)){const[x,y]=toScreen(q,u+0.5,v+0.5);c.beginPath();c.arc(x,y,3.5*d,0,7);c.fillStyle='#7fd1ff';c.fill();c.lineWidth=1.5*d;c.strokeStyle='#000';c.stroke();
+    c.font=`800 ${11*d}px Manrope,system-ui,sans-serif`;c.lineWidth=3*d;c.strokeText(nm,x+6*d,y-5*d);c.fillStyle='#7fd1ff';c.fillText(nm,x+6*d,y-5*d)}
+  q.handles=[];
+  if(S.xh){
+    const[u,v]=vox2img(q.p);const[sx,sy]=toScreen(q,u+0.5,v+0.5);const gap=14*d,D=q.W+q.H,cr=Math.cos(q.rot),sr=Math.sin(q.rot);
+    const vc=q.p==='sa'?COL.co:COL.sa,hc=q.p==='ax'?COL.co:COL.ax;
+    const line=(col,dx,dy)=>{c.strokeStyle=col;c.beginPath();c.moveTo(sx-dx*D,sy-dy*D);c.lineTo(sx-dx*gap,sy-dy*gap);c.moveTo(sx+dx*gap,sy+dy*gap);c.lineTo(sx+dx*D,sy+dy*D);c.stroke()};
+    c.lineWidth=1.2*d;c.globalAlpha=0.85;line(vc,-sr,cr);line(hc,cr,sr);c.globalAlpha=1;
+    // rotation handles, as in Visage: drag one to swing both lines about the crosshair
+    const hr=Math.min(q.W,q.H)*0.34;
+    for(const[col,dx,dy]of[[vc,-sr,cr],[hc,cr,sr]])for(const k of[-1,1]){const x=sx+dx*hr*k,y=sy+dy*hr*k;q.handles.push({x,y,cx:sx,cy:sy});
+      c.beginPath();c.arc(x,y,5*d,0,7);c.fillStyle=col;c.fill();c.lineWidth=1.5*d;c.strokeStyle='#000';c.stroke()}
+  }
+  const L=[dirLabel(q,-1,0),dirLabel(q,1,0),dirLabel(q,0,-1),dirLabel(q,0,1)];
+  c.fillStyle='#d8d4cc';c.font=`800 ${13*d}px Manrope,system-ui,sans-serif`;c.textAlign='center';c.textBaseline='middle';
+  c.fillText(L[0],12*d,q.H/2);c.fillText(L[1],q.W-12*d,q.H/2);c.fillText(L[2],q.W/2,42*d);c.fillText(L[3],q.W/2,q.H-12*d);
+  const mmpp=MM/s,bar=niceBar(mmpp),bl=bar/mmpp;c.textAlign='left';c.textBaseline='alphabetic';
+  c.fillStyle='#d8d4cc';c.fillRect(12*d,q.H-20*d,bl,2*d);c.font=`600 ${11*d}px Manrope,system-ui,sans-serif`;c.fillText(bar+' mm',12*d,q.H-26*d);
+  q.tag.innerHTML=`<b>${NAME[q.p]}</b> ${pl.s+1}/${pl.n} · ${sliceLabel(q.p)}${q.hrShow?' · 100 µm':q.hrWant?' · 100 µm loading…':''}${S.slab>1?` · ${(S.slab*MM).toFixed(1)} mm ${S.slabm==='avg'?'avg':S.slabm==='max'?'MIP':'MinIP'}`:''}`;
+}
+
+let raf=0,dirty3=true,slicesDirty=true;
+function invalidate(){for(const k in panes)panes[k].key='';dirty3=true;slicesDirty=true;sched()}
+function sched(){if(!raf)raf=requestAnimationFrame(frame)}
+function frame(){raf=0;for(const k in panes)draw(panes[k]);if(dirty3)render3();updatePos();if(S.spin3){az+=0.006;dirty3=true;sched()}}
+function moved(){slicesDirty=true;dirty3=true;sched();hashSoon()}
+
+/* ---------- pointer handling ---------- */
+const activePtr=new Map();let wheelAcc=0;
+function setAct(p){S.act=p;for(const k of['ax','co','sa','3d'])$('p-'+k).classList.toggle('act',k===p);if(S.layout==='l13')applyLayout()}
+for(const p of['ax','co','sa']){
+  const q=panes[p],cv=q.cv;let drag=null;
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+  cv.addEventListener('pointerdown',e=>{
+    cv.setPointerCapture(e.pointerId);activePtr.set(e.pointerId,{x:e.offsetX,y:e.offsetY});if(S.act!==p)setAct(p);
+    if(activePtr.size===2){const m=ptrMid();drag={mode:'pinch',d0:ptrDist(),z0:scale(q),uv:toImg(q,m.x*q.d,m.y*q.d)};return}
+    const h=e.button===0&&S.tool!=='meas'?hitHandle(q,e):null;
+    if(h){drag=startRot(q,h,e);e.preventDefault();return}
+    let mode=S.tool;if(e.button===2)mode='wl';else if(e.button===1||e.shiftKey)mode='pan';
+    drag={mode,x:e.offsetX,y:e.offsetY,lo:S.lo,hi:S.hi,cx:q.cx,cy:q.cy,z0:scale(q),uv:toImg(q,e.offsetX*q.d,e.offsetY*q.d)};
+    if(mode==='nav')navTo(q,e);
+    if(mode==='meas'){const[u,v]=toImg(q,e.offsetX*q.d,e.offsetY*q.d);measDraft={p,s:PL[p].s,neuro:S.neuro,ori:ORI.key,st:{ori:S.ori,pitch:S.pitch,roll:S.roll,yaw:S.yaw,Mfree:S.Mfree&&S.Mfree.slice()},a:[u,v],b:[u,v]}}
+    e.preventDefault();
+  });
+  cv.addEventListener('pointermove',e=>{
+    if(activePtr.has(e.pointerId))activePtr.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
+    hover(q,e);if(!drag){q.cv.style.cursor=S.tool!=='meas'&&hitHandle(q,e)?'grab':TOOLCUR[S.tool];return}
+    if(drag.mode==='pinch'&&activePtr.size===2){q.zoom=cl(drag.z0*ptrDist()/drag.d0,0.2,60);const m=ptrMid();anchor(q,drag.uv[0],drag.uv[1],m.x*q.d,m.y*q.d);sched();return}
+    if(drag.mode==='rot'){doRot(q,drag,e);return}
+    const dx=e.offsetX-drag.x,dy=e.offsetY-drag.y;
+    if(drag.mode==='nav')navTo(q,e);
+    else if(drag.mode==='wl'){const w0=drag.hi-drag.lo,l0=(drag.hi+drag.lo)/2;const w=cl(w0+dx*0.6,2,255),l=cl(l0-dy*0.5,0,255);setWL(l-w/2,l+w/2)}
+    else if(drag.mode==='pan'){q.zoom=scale(q);anchor(q,drag.uv[0],drag.uv[1],e.offsetX*q.d,e.offsetY*q.d);sched()}
+    else if(drag.mode==='zoom'){q.zoom=cl(drag.z0*Math.exp(-dy*0.01),0.2,60);sched()}
+    else if(drag.mode==='meas'&&measDraft){measDraft.b=toImg(q,e.offsetX*q.d,e.offsetY*q.d);sched()}
+  });
+  const up=e=>{activePtr.delete(e.pointerId);
+    if(drag&&drag.mode==='meas'&&measDraft){const m=measDraft;measDraft=null;if(Math.hypot(m.b[0]-m.a[0],m.b[1]-m.a[1])>1.5){meas.push(m);listMeas()}sched()}
+    if(activePtr.size===0)drag=null};
+  cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+  cv.addEventListener('pointerleave',()=>{q.rd.textContent=''});
+  cv.addEventListener('wheel',e=>{e.preventDefault();if(S.act!==p)setAct(p);
+    if(e.ctrlKey||e.metaKey){const s=scale(q),ns=cl(s*Math.exp(-e.deltaY*0.0025),0.2,60);const[u,v]=toImg(q,e.offsetX*q.d,e.offsetY*q.d);q.zoom=ns;anchor(q,u,v,e.offsetX*q.d,e.offsetY*q.d);sched();return}
+    wheelAcc+=e.deltaMode===1?e.deltaY*33:e.deltaY;const step=Math.trunc(wheelAcc/40);if(!step)return;wheelAcc-=step*40;
+    page(p,Math.sign(step)*(e.shiftKey?5:1)*Math.max(1,Math.abs(step)));
+  },{passive:false});
+  cv.addEventListener('dblclick',()=>toggleMax(p));
+  q.el.querySelector('.mx').addEventListener('click',()=>toggleMax(p));
+}
+function hitHandle(q,e){const x=e.offsetX*q.d,y=e.offsetY*q.d;for(const h of q.handles||[])if(Math.hypot(h.x-x,h.y-y)<11*q.d)return h;return null}
+function startRot(q,h,e){const centres={};for(const k in panes){const o=panes[k];o.zoom=scale(o);const[u,v]=toImg(o,o.W/2,o.H/2);centres[k]=toNative(...imgToIdxF(k,u,v))}
+  return{mode:'rot',a0:Math.atan2(h.y-h.cy,h.x-h.cx),cx:h.cx,cy:h.cy,M0:ORI.M.slice(),rot0:q.rot,n0:toNative(S.z,S.y,S.x),centres}}
+function doRot(q,dr,e){ // swing the two crosshair lines of pane q about its normal; q itself keeps its look
+  let D=Math.atan2(e.offsetY*q.d-dr.cy,e.offsetX*q.d-dr.cx)-dr.a0;D=Math.atan2(Math.sin(D),Math.cos(D));
+  if(D>Math.PI/2)D-=Math.PI;if(D<-Math.PI/2)D+=Math.PI; // a handle and its opposite twin act alike
+  const[cu,cv]=AXMAP[q.p],g=sgnU(q.p),M0=dr.M0,C=Math.cos(D),Sn=Math.sin(D),M=M0.slice();
+  for(let r=0;r<3;r++){const U=g*M0[r*3+cu],V=M0[r*3+cv];M[r*3+cu]=g*(C*U+Sn*V);M[r*3+cv]=-Sn*U+C*V}
+  S.Mfree=M;buildOri();const a=toAligned(dr.n0);S.z=cl(Math.round(a[0]),0,ORI.dims[0]-1);S.y=cl(Math.round(a[1]),0,ORI.dims[1]-1);S.x=cl(Math.round(a[2]),0,ORI.dims[2]-1);
+  q.rot=dr.rot0+D;
+  for(const k in panes){const o=panes[k];resizeOff(o);const[u,v]=idxToImgF(k,toAligned(dr.centres[k]));o.cx=u;o.cy=v}
+  syncOriUI();moved()}
+function ptrDist(){const a=[...activePtr.values()];return Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1}
+function ptrMid(){const a=[...activePtr.values()];return{x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2}}
+function navTo(q,e){const[u,v]=toImg(q,e.offsetX*q.d,e.offsetY*q.d);img2vox(q.p,u,v);for(const k in S.hh)if(k!==q.p)S.hh[k]=0;moved()}
+function page(p,n){const pl=PL[p];if(hrActive()){const t=cl(2*pl.s+(S.hh[p]||0)+n,0,2*pl.n-1);pl.s=t>>1;S.hh[p]=t&1}else pl.s=cl(pl.s+n,0,pl.n-1);moved()}
+function hover(q,e){const[u,v]=toImg(q,e.offsetX*q.d,e.offsetY*q.d);const pl=PL[q.p];
+  if(u<0||v<0||u>=pl.w||v>=pl.h){q.rd.textContent='';return}
+  const[z,y,x]=img2idx(q.p,u,v);const n=toNative(z,y,x);
+  if(!(n[0]>=0&&n[1]>=0&&n[2]>=0&&n[0]<=NZ-1&&n[1]<=NY-1&&n[2]<=NX-1)){q.rd.textContent='outside the scan';return}
+  q.rd.textContent=`${Math.round(n[2])}, ${Math.round(n[1])}, ${Math.round(n[0])} · ${sig(samp(n[0],n[1],n[2])).toFixed(1)}`}
+function setWL(lo,hi){S.lo=Math.round(cl(lo,-60,250));S.hi=Math.round(cl(hi,S.lo+2,320));buildLut();lutVer++;syncWL();dirty3=true;sched();hashSoon()}
+function syncWL(){const w=S.hi-S.lo,l=(S.hi+S.lo)/2;$('ww').value=cl(w,2,255);$('wl').value=cl(l,0,255);
+  const k=(SHI-SLO)/255;$('wv').textContent=(w*k).toFixed(1);$('lv').textContent=sig(l).toFixed(1)}
+
+/* ---------- layout ---------- */
+let prevLayout='l4';
+function applyLayout(){
+  const g=$('grid');g.className=S.layout;const order=['ax','co','sa','3d'];
+  for(const k of order){const el=$('p-'+k);el.hidden=false;el.style.gridArea=''}
+  if(S.layout==='l1'){for(const k of order)$('p-'+k).hidden=k!==S.act}
+  else if(S.layout==='l13'){let r=1;for(const k of order){const el=$('p-'+k);if(k===S.act)el.style.gridArea='1 / 1 / 4 / 2';else{el.style.gridArea=`${r} / 2 / ${r+1} / 3`;r++}}}
+  for(const b of $('layout').children)b.setAttribute('aria-pressed',b.dataset.l===S.layout);
+  requestAnimationFrame(resizeAll);hashSoon();
+}
+function toggleMax(p){setAct(p);if(S.layout==='l1'){S.layout=prevLayout==='l1'?'l4':prevLayout}else{prevLayout=S.layout;S.layout='l1'}applyLayout()}
+function resizeAll(){for(const k in panes)sizePane(panes[k]);size3();invalidate()}
+new ResizeObserver(()=>resizeAll()).observe($('grid'));
+
+/* ---------- 3D (WebGL2 raymarch) ----------
+   World frame: X = patient left, Y = superior, Z = anterior (mm), centred on the aligned grid. */
+const cv3=$('p-3d').querySelector('canvas');const gl=cv3.getContext('webgl2',{antialias:false,premultipliedAlpha:true,alpha:true});
+let az=0.65,el=0.38,dist3=0,touched3=false;let prog3=null; // camera auto-fits until the user first turns, zooms or spins it
+const U3={},tex={};
+const VS=`#version 300 es
+in vec2 a;out vec2 n;void main(){n=a;gl_Position=vec4(a,0,1);}`;
+const FS=`#version 300 es
+precision highp float;precision highp sampler3D;
+in vec2 n;out vec4 o;
+uniform mat4 iVP,T,Q;uniform vec3 B,C,Oc;uniform int mode,inv,cmap,lines,cutAx;uniform float iso,lo,hi,stp;
+uniform sampler3D V,Bf;uniform sampler2D tA,tC,tS;uniform vec3 Nn,Nb;
+// surface density, divided by a smooth brightness field so dim poles (B1 falloff at 7T) do not open holes
+float vol(vec3 p){vec3 t=(T*vec4(p,1)).xyz;if(any(lessThan(t,vec3(0)))||any(greaterThan(t,vec3(1))))return 0.;vec3 tb=((t*Nn-1.)/12.+.5)/Nb;return texture(V,t).r*110./max(texture(Bf,tb).r*255.,15.)*255.;}
+vec2 bx(vec3 ro,vec3 rd,vec3 a,vec3 b){vec3 i=1./rd,t0=(a-ro)*i,t1=(b-ro)*i,mn=min(t0,t1),mx=max(t0,t1);return vec2(max(max(mn.x,mn.y),mn.z),min(min(mx.x,mx.y),mx.z));}
+vec3 cm(float v){float t=clamp((v-lo)/max(hi-lo,1e-3),0.,1.);if(inv==1)t=1.-t;
+ if(cmap==1)return clamp(vec3(1.08*t,.99*pow(t,1.08),.9*pow(t,1.25)),0.,1.);
+ if(cmap==2)return clamp(vec3(t*2.6,t*2.6-.9,t*3.-2.),0.,1.);return vec3(t);}
+float face(vec3 p,int ax){vec3 u=(Q*vec4(p,1)).xyz;if(ax==0)return texture(tS,u.yz).r*255.;if(ax==1)return texture(tA,u.xy).r*255.;return texture(tC,u.xz).r*255.;}
+vec3 lineCol(vec3 p,int ax,vec3 c){if(lines==0)return c;float w=.35;
+ vec3 cA=vec3(.878,.478,.373),cC=vec3(.373,.702,.659),cS=vec3(.914,.765,.608);
+ if(ax!=1&&abs(p.y-C.y)<w)return cA;if(ax!=2&&abs(p.z-C.z)<w)return cC;if(ax!=0&&abs(p.x-C.x)<w)return cS;return c;}
+vec3 shade(vec3 p,vec3 rd,float dIn){float h=.4;
+ vec3 g=vec3(vol(p+vec3(h,0,0))-vol(p-vec3(h,0,0)),vol(p+vec3(0,h,0))-vol(p-vec3(0,h,0)),vol(p+vec3(0,0,h))-vol(p-vec3(0,0,h)));
+ vec3 N=-normalize(g+1e-6);if(dot(N,rd)>0.)N=-N;
+ vec3 L=normalize(-rd+vec3(.25,.45,.1));vec3 H=normalize(L-rd);
+ float df=max(dot(N,L),0.),sp=pow(max(dot(N,H),0.),38.),rim=pow(1.-max(dot(N,-rd),0.),2.5);
+ vec3 base=mix(vec3(.62,.47,.42),vec3(.95,.87,.79),smoothstep(25.,140.,dIn));
+ return base*(.22+.85*df)+vec3(1.,.95,.9)*.22*sp+vec3(.55,.62,.7)*.18*rim;}
+void main(){
+ vec4 a=iVP*vec4(n,-1,1),b=iVP*vec4(n,1,1);vec3 ro=a.xyz/a.w,rd=normalize(b.xyz/b.w-ro);
+ vec2 Tb=bx(ro,rd,-B,B);if(Tb.x>Tb.y||Tb.y<0.)discard;
+ if(mode==1){float ts[3];int ax[3];ts[0]=(C.x-ro.x)/rd.x;ax[0]=0;ts[1]=(C.y-ro.y)/rd.y;ax[1]=1;ts[2]=(C.z-ro.z)/rd.z;ax[2]=2;
+  for(int i=0;i<3;i++)for(int j=0;j<2;j++)if(ts[j]>ts[j+1]){float t=ts[j];ts[j]=ts[j+1];ts[j+1]=t;int k=ax[j];ax[j]=ax[j+1];ax[j+1]=k;}
+  for(int i=0;i<3;i++){float t=ts[i];if(t<0.)continue;vec3 p=ro+rd*t;if(any(greaterThan(abs(p),B+1e-3)))continue;float v=face(p,ax[i]);
+   if(v>6.){o=vec4(lineCol(p,ax[i],cm(v)),1.);return;}}
+  discard;}
+ vec3 c0=mix(-B,C,step(0.,Oc)),c1=mix(C,B,step(0.,Oc));
+ if(cutAx==0){c0.yz=-B.yz;c1.yz=B.yz;}else if(cutAx==1){c0.xz=-B.xz;c1.xz=B.xz;}else if(cutAx==2){c0.xy=-B.xy;c1.xy=B.xy;}
+ vec2 K=(mode==0||mode==3)?bx(ro,rd,c0,c1):vec2(1e9,-1e9);
+ float t=max(Tb.x,0.),tp=t;
+ for(int i=0;i<1800;i++){
+  if(t>Tb.y)break;
+  if(K.x<K.y&&t>=K.x-1e-4&&t<K.y){t=K.y;if(t>=Tb.y-1e-4)break;vec3 p=ro+rd*t;vec3 dd=abs(p-C);int ax=cutAx>=0?cutAx:(dd.x<dd.y?(dd.x<dd.z?0:2):(dd.y<dd.z?1:2));
+   float v=face(p,ax);if(v>6.){o=vec4(lineCol(p,ax,cm(v)),1.);return;}t+=1e-3;tp=t;continue;}
+  vec3 p=ro+rd*t;float d=vol(p);
+  if(d>iso){float l=tp,h=t;for(int k=0;k<7;k++){float m=.5*(l+h);if(vol(ro+rd*m)>iso)h=m;else l=m;}
+   p=ro+rd*h;vec3 col=shade(p,rd,vol(p+rd*.6));if(length(p-C)<1.3)col=vec3(1.,.42,.3);o=vec4(col,1.);return;}
+  tp=t;t+=stp;}
+ discard;}`;
+function sh(t,s){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw gl.getShaderInfoLog(x);return x}
+function init3(){
+  if(!gl){$('p-3d').querySelector('.tag').textContent='3D needs WebGL2, which this browser does not offer.';return}
+  prog3=gl.createProgram();gl.attachShader(prog3,sh(gl.VERTEX_SHADER,VS));gl.attachShader(prog3,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(prog3);
+  if(!gl.getProgramParameter(prog3,gl.LINK_STATUS))throw gl.getProgramInfoLog(prog3);
+  gl.useProgram(prog3);
+  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+  const loc=gl.getAttribLocation(prog3,'a');gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  for(const u of['iVP','T','Q','B','C','Oc','mode','inv','cmap','lines','iso','lo','hi','stp','V','tA','tC','tS','Bf','Nn','Nb','cutAx'])U3[u]=gl.getUniformLocation(prog3,u);
+  gl.pixelStorei(gl.UNPACK_ALIGNMENT,1);tex.V=gl.createTexture();
+  for(const[k,unit]of[['tA',1],['tC',2],['tS',3]]){tex[k]=gl.createTexture();gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex[k]);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE)}
+  gl.uniform1i(U3.V,0);gl.uniform1i(U3.tA,1);gl.uniform1i(U3.tC,2);gl.uniform1i(U3.tS,3);gl.uniform1i(U3.Bf,4);gl.uniform3f(U3.Nn,NX,NY,NZ);
+}
+function upload3D(){if(!prog3)return;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_3D,tex.V);
+  gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  for(const w of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_3D,w,gl.CLAMP_TO_EDGE);
+  gl.texImage3D(gl.TEXTURE_3D,0,gl.R8,PX,PY,PZ,0,gl.RED,gl.UNSIGNED_BYTE,P);dirty3=true;sched()}
+function uploadSlices(){
+  for(const[k,t,unit]of[['ax','tA',1],['co','tC',2],['sa','tS',3]]){const pl=PL[k];const raw=buf('r3'+k,pl.w*pl.h,Uint8Array);
+    sliceImg(k,raw);gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,tex[t]);gl.texImage2D(gl.TEXTURE_2D,0,gl.R8,pl.w,pl.h,0,gl.RED,gl.UNSIGNED_BYTE,raw)}
+  slicesDirty=false}
+function size3(){const r=cv3.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,1.5);cv3.width=Math.max(1,Math.round(r.width*d));cv3.height=Math.max(1,Math.round(r.height*d))}
+const FOV=30*Math.PI/180;
+function viewDir(){return[Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)]}
+function fitDist(){ // smallest camera distance that keeps every hull point inside the frustum
+  const f=viewDir(),up0=[0,1,0];let x=norm(cross(up0,f));const y=cross(f,x);const t=ORI.target,H=ORI.hull;
+  const asp=cv3.width/Math.max(1,cv3.height),tv=Math.tan(FOV/2)*0.9,th=tv*asp;let d=0;
+  for(let i=0;i<H.length;i+=3){const p=[H[i]-t[0],H[i+1]-t[1],H[i+2]-t[2]];const zc=dot(p,f),xc=Math.abs(dot(p,x)),yc=Math.abs(dot(p,y));
+    d=Math.max(d,zc+xc/th,zc+yc/tv)}
+  return d}
+function freeze3(){if(!touched3){dist3=fitDist();touched3=true}}
+function camPos(){if(!touched3)dist3=fitDist();const f=viewDir(),d=dist3,t=ORI.target;return[t[0]+f[0]*d,t[1]+f[1]*d,t[2]+f[2]*d]}
+function m4persp(f,a,n,fa){const t=1/Math.tan(f/2);return[t/a,0,0,0,0,t,0,0,0,0,(fa+n)/(n-fa),-1,0,0,2*fa*n/(n-fa),0]}
+function m4look(e,c,u){const z=norm(sub(e,c)),x=norm(cross(u,z)),y=cross(z,x);return[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1]}
+const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]};
+function m4mul(a,b){const o=new Array(16);for(let i=0;i<4;i++)for(let j=0;j<4;j++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+j]*b[i*4+k];o[i*4+j]=s}return o}
+function m4inv(a){const o=new Array(16);const b00=a[0]*a[5]-a[1]*a[4],b01=a[0]*a[6]-a[2]*a[4],b02=a[0]*a[7]-a[3]*a[4],b03=a[1]*a[6]-a[2]*a[5],b04=a[1]*a[7]-a[3]*a[5],b05=a[2]*a[7]-a[3]*a[6],b06=a[8]*a[13]-a[9]*a[12],b07=a[8]*a[14]-a[10]*a[12],b08=a[8]*a[15]-a[11]*a[12],b09=a[9]*a[14]-a[10]*a[13],b10=a[9]*a[15]-a[11]*a[13],b11=a[10]*a[15]-a[11]*a[14];
+  const det=1/(b00*b11-b01*b10+b02*b09+b03*b08-b04*b07+b05*b06);
+  o[0]=(a[5]*b11-a[6]*b10+a[7]*b09)*det;o[1]=(a[2]*b10-a[1]*b11-a[3]*b09)*det;o[2]=(a[13]*b05-a[14]*b04+a[15]*b03)*det;o[3]=(a[10]*b04-a[9]*b05-a[11]*b03)*det;
+  o[4]=(a[6]*b08-a[4]*b11-a[7]*b07)*det;o[5]=(a[0]*b11-a[2]*b08+a[3]*b07)*det;o[6]=(a[14]*b02-a[12]*b05-a[15]*b01)*det;o[7]=(a[8]*b05-a[10]*b02+a[11]*b01)*det;
+  o[8]=(a[4]*b10-a[5]*b08+a[7]*b06)*det;o[9]=(a[1]*b08-a[0]*b10-a[3]*b06)*det;o[10]=(a[12]*b04-a[13]*b02+a[15]*b00)*det;o[11]=(a[9]*b02-a[8]*b04-a[11]*b00)*det;
+  o[12]=(a[5]*b07-a[4]*b09-a[6]*b06)*det;o[13]=(a[0]*b09-a[1]*b07+a[2]*b06)*det;o[14]=(a[13]*b01-a[12]*b03-a[14]*b00)*det;o[15]=(a[8]*b03-a[9]*b01+a[10]*b00)*det;return o}
+// world (X,Y,Z) -> aligned idx (iz,iy,ix), as linear rows [cX,cY,cZ,const]
+function w2a(){const c=worldCtr();return[[0,-1/MM,0,c[0]],[0,0,-1/MM,c[1]],[1/MM,0,0,c[2]]]}
+function worldOf(iz,iy,ix){const c=worldCtr();return[(ix-c[2])*MM,-(iz-c[0])*MM,-(iy-c[1])*MM]}
+function idxOfWorld(p){const r=w2a();return r.map(k=>k[0]*p[0]+k[1]*p[1]+k[2]*p[2]+k[3])}
+function texMats(){
+  const A=w2a(),M=ORI.M,o=ORI.o,am=ORI.amin;
+  // native n_r = o_r + sum_c M[r][c]*(amin_c + A_c(p))
+  const nat=[0,1,2].map(r=>{const row=[0,0,0,o[r]];for(let c=0;c<3;c++){const m=M[r*3+c];for(let k=0;k<3;k++)row[k]+=m*A[c][k];row[3]+=m*(am[c]+A[c][3])}return row});
+  const N=[NZ,NY,NX];const t=[2,1,0].map(r=>nat[r].map((v,k)=>(v+(k===3?0.5:0))/N[r])); // tex x,y,z <- native x,y,z
+  const D=ORI.dims;const q=[2,1,0].map(c=>A[c].map((v,k)=>(v+(k===3?0.5:0))/D[c]));       // normalised aligned (x,y,z)
+  const col=R=>[R[0][0],R[1][0],R[2][0],0,R[0][1],R[1][1],R[2][1],0,R[0][2],R[1][2],R[2][2],0,R[0][3],R[1][3],R[2][3],1];
+  return[col(t),col(q)]}
+let iVP=null;
+function crossWorld(){return worldOf(S.z+0.5-0.5,S.y,S.x)}
+function render3(){dirty3=false;if(!prog3||!prevOK||$('p-3d').hidden)return;
+  if(slicesDirty)uploadSlices();
+  gl.viewport(0,0,cv3.width,cv3.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+  const e=camPos(),V=m4look(e,ORI.target,[0,1,0]),Pm=m4persp(FOV,cv3.width/cv3.height,5,3000);iVP=m4inv(m4mul(Pm,V));
+  const c=crossWorld(),[T,Q]=texMats(),D=ORI.dims;
+  gl.uniformMatrix4fv(U3.iVP,false,iVP);gl.uniformMatrix4fv(U3.T,false,T);gl.uniformMatrix4fv(U3.Q,false,Q);
+  gl.uniform3f(U3.B,D[2]*MM/2,D[0]*MM/2,D[1]*MM/2);gl.uniform3fv(U3.C,c);
+  gl.uniform3f(U3.Oc,Math.sign(e[0]-c[0])||1,Math.sign(e[1]-c[1])||1,Math.sign(e[2]-c[2])||1);
+  gl.uniform1i(U3.mode,S.mode3);gl.uniform1i(U3.cutAx,S.mode3===3?{sa:0,ax:1,co:2}[S.cutAx]:-1);gl.uniform1i(U3.inv,S.inv?1:0);gl.uniform1i(U3.cmap,S.cmap);gl.uniform1i(U3.lines,S.lines3?1:0);
+  gl.uniform1f(U3.iso,S.iso);gl.uniform1f(U3.lo,S.lo);gl.uniform1f(U3.hi,S.hi);gl.uniform1f(U3.stp,0.3);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+}
+function pick3(sx,sy){
+  if(!iVP||!P)return;const nx=sx/cv3.clientWidth*2-1,ny=1-sy/cv3.clientHeight*2;
+  const tr=(x,y,z)=>{const m=iVP,w=m[3]*x+m[7]*y+m[11]*z+m[15];return[(m[0]*x+m[4]*y+m[8]*z+m[12])/w,(m[1]*x+m[5]*y+m[9]*z+m[13])/w,(m[2]*x+m[6]*y+m[10]*z+m[14])/w]};
+  const ro=tr(nx,ny,-1),rd=norm(sub(tr(nx,ny,1),ro));const D=ORI.dims,B=[D[2]*MM/2,D[0]*MM/2,D[1]*MM/2];
+  const bx=(a,b)=>{let t0=-1e9,t1=1e9;for(let i=0;i<3;i++){const inv=1/rd[i],u=(a[i]-ro[i])*inv,v=(b[i]-ro[i])*inv;t0=Math.max(t0,Math.min(u,v));t1=Math.min(t1,Math.max(u,v))}return[t0,t1]};
+  const T=bx(B.map(v=>-v),B);if(T[0]>T[1])return;const c=crossWorld(),e=camPos(),oc=c.map((v,i)=>Math.sign(e[i]-v)||1);
+  const ca=S.mode3===3?{sa:0,ax:1,co:2}[S.cutAx]:-1;const c0=c.map((v,i)=>ca>=0&&i!==ca?-B[i]:oc[i]>0?v:-B[i]),c1=c.map((v,i)=>ca>=0&&i!==ca?B[i]:oc[i]>0?B[i]:v);const K=(S.mode3===0||S.mode3===3)?bx(c0,c1):[1e9,-1e9];
+  const at=t=>{const p=[ro[0]+rd[0]*t,ro[1]+rd[1]*t,ro[2]+rd[2]*t];const a=idxOfWorld(p);return a.map((v,i)=>cl(Math.round(v),0,D[i]-1))};
+  const set=a=>{S.z=a[0];S.y=a[1];S.x=a[2];moved()};
+  if(S.mode3===1){const ts=[0,1,2].map(i=>(c[i]-ro[i])/rd[i]).filter(t=>t>0).sort((a,b)=>a-b);
+    for(const t of ts){const p=[0,1,2].map(i=>ro[i]+rd[i]*t);if(p.every((v,i)=>Math.abs(v)<=B[i]+1e-3)){const a=at(t);if(valA(...a)>6){set(a);return}}}return}
+  let t=Math.max(T[0],0);
+  for(let i=0;i<2400&&t<T[1];i++){
+    if(K[0]<K[1]&&t>=K[0]&&t<K[1]){t=K[1];const a=at(t);if(valA(...a)>6){set(a);return}t+=1e-3;continue}
+    const a=at(t);if(surfA(...a)>S.iso){set(a);return}t+=0.3}
+}
+{let d3=null;cv3.addEventListener('contextmenu',e=>e.preventDefault());
+ cv3.addEventListener('pointerdown',e=>{cv3.setPointerCapture(e.pointerId);if(S.act!=='3d')setAct('3d');d3={x:e.clientX,y:e.clientY,az,el,t:performance.now(),moved:false}});
+ cv3.addEventListener('pointermove',e=>{if(!d3)return;if(!d3.moved&&Math.hypot(e.clientX-d3.x,e.clientY-d3.y)<5)return;if(!d3.moved){d3.moved=true;freeze3()}az=d3.az-(e.clientX-d3.x)*0.008;el=cl(d3.el+(e.clientY-d3.y)*0.008,-1.45,1.45);dirty3=true;sched()});
+ cv3.addEventListener('pointerup',e=>{if(d3&&!d3.moved&&e.button===0){const r=cv3.getBoundingClientRect();pick3(e.clientX-r.left,e.clientY-r.top)}d3=null});cv3.addEventListener('pointercancel',()=>d3=null);
+ cv3.addEventListener('wheel',e=>{e.preventDefault();freeze3();dist3=cl(dist3*Math.exp(e.deltaY*0.0015),60,3000);dirty3=true;sched()},{passive:false});
+ $('p-3d').querySelector('.mx').addEventListener('click',()=>toggleMax('3d'));}
+
+/* ---------- position panel & hash ---------- */
+let posKey='';
+function updatePos(){const k=[S.x,S.y,S.z,ORI.key,dataVer].join();if(k===posKey)return;posKey=k;
+  const n=toNative(S.z,S.y,S.x),a=acpcOf(n),inside=n[0]>=0&&n[1]>=0&&n[2]>=0&&n[0]<=NZ-1&&n[1]<=NY-1&&n[2]<=NX-1;
+  $('pos').innerHTML=`<tr><td>Voxel in file (x, y, z)</td><td>${Math.round(n[2])}, ${Math.round(n[1])}, ${Math.round(n[0])}</td></tr>`+
+  `<tr><td>From AC, AC–PC space</td><td>${lab(-a[2],'R','L')}<br>${lab(-a[1],'A','P')}<br>${lab(-a[0],'S','I')}</td></tr>`+
+  `<tr><td>Scanner space</td><td>${lab(rasX(n[2]),'R','L')}<br>${lab(rasY(n[1]),'A','P')}<br>${lab(rasZ(n[0]),'S','I')}</td></tr>`+
+  `<tr><td>Signal at crosshair</td><td>${inside?sig(samp(n[0],n[1],n[2])).toFixed(1):'–'}</td></tr>`}
+function hashStr(){return`#v=${S.x},${S.y},${S.z}&w=${S.lo},${S.hi}&l=${S.layout},${S.act}&o=${S.ori},${S.pitch},${S.roll},${S.yaw}`+(S.Mfree?`&m=${S.Mfree.map(v=>v.toFixed(5)).join(',')}`:'')+(S.slab>1?`&s=${S.slab},${S.slabm}`:'')+(S.cmap?`&c=${S.cmap}`:'')+(S.inv?'&i=1':'')+(S.neuro?'&n=1':'')}
+let hashT=0;function hashSoon(){clearTimeout(hashT);hashT=setTimeout(()=>{try{history.replaceState(null,'',hashStr())}catch(e){}},300)}
+function readHash(){const h=new URLSearchParams(location.hash.slice(1));
+  const o=(h.get('o')||'').split(',');if(['scan','acpc','hipp','bs'].includes(o[0])){S.ori=o[0];S.pitch=cl(+o[1]||0,-30,30);S.roll=cl(+o[2]||0,-30,30);S.yaw=cl(+o[3]||0,-30,30)}
+  const mf=(h.get('m')||'').split(',').map(Number);if(mf.length===9&&mf.every(Number.isFinite))S.Mfree=mf;
+  buildOri();
+  const v=(h.get('v')||'').split(',').map(Number);if(v.length===3&&v.every(Number.isFinite)){S.x=cl(v[0],0,ORI.dims[2]-1);S.y=cl(v[1],0,ORI.dims[1]-1);S.z=cl(v[2],0,ORI.dims[0]-1)}
+  else{const a=toAligned([(OD.AC[0]+OD.PC[0])/2,(OD.AC[1]+OD.PC[1])/2,(OD.AC[2]+OD.PC[2])/2]);S.z=Math.round(a[0]);S.y=Math.round(a[1]);S.x=Math.round(a[2])}
+  const w=(h.get('w')||'').split(',').map(Number);if(w.length===2&&w.every(Number.isFinite)){S.lo=w[0];S.hi=w[1]}
+  const l=(h.get('l')||'').split(',');if(['l4','l13','l1'].includes(l[0]))S.layout=l[0];if(['ax','co','sa','3d'].includes(l[1]))S.act=l[1];
+  const s=(h.get('s')||'').split(',');if(+s[0]>1){S.slab=cl(+s[0]|1,1,51);if(['avg','max','min'].includes(s[1]))S.slabm=s[1]}
+  if(h.get('c'))S.cmap=cl(+h.get('c')|0,0,2);if(h.get('i'))S.inv=true;if(h.get('n'))S.neuro=true}
+$('share').onclick=async()=>{clearTimeout(hashT);try{history.replaceState(null,'',hashStr())}catch(e){}
+  try{await navigator.clipboard.writeText(location.href);$('share').textContent='Link copied'}catch(e){$('share').textContent='Copy the address bar'}setTimeout(()=>$('share').textContent='Copy link to this exact view',1600)};
+function listMeas(){const ul=$('meas');ul.innerHTML='';$('measNone').hidden=meas.length>0;
+  meas.forEach((m,i)=>{const li=document.createElement('li');const L=Math.hypot(m.b[0]-m.a[0],m.b[1]-m.a[1])*MM;
+    const sp0=document.createElement('span');sp0.innerHTML=`<b style="color:${COL[m.p]}">${NAME[m.p]}</b> ${m.s+1} · ${L.toFixed(1)} mm`;li.append(sp0);
+    const go=document.createElement('button');go.textContent='Go';go.onclick=()=>{if(m.ori!==ORI.key)setOrientation(()=>Object.assign(S,m.st,{Mfree:m.st.Mfree&&m.st.Mfree.slice()}));if(S.neuro!==m.neuro){S.neuro=m.neuro;$('neuro').checked=m.neuro}PL[m.p].s=m.s;setAct(m.p);moved()};
+    const del=document.createElement('button');del.textContent='✕';del.setAttribute('aria-label','Delete measurement');del.onclick=()=>{meas.splice(i,1);listMeas();invalidate()};
+    const sp=document.createElement('span');sp.style.display='flex';sp.style.gap='4px';sp.append(go,del);li.append(sp);ul.append(li)})}
+
+/* ---------- controls ---------- */
+function seg(id,fn){$(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;for(const x of $(id).children)x.setAttribute('aria-pressed',x===b);fn(b)})}
+seg('layout',b=>{S.layout=b.dataset.l;applyLayout()});
+seg('tool',b=>setTool(b.dataset.t));
+const TOOLCUR={nav:'crosshair',wl:'ns-resize',pan:'grab',zoom:'zoom-in',meas:'crosshair'};
+function setTool(t){S.tool=t;for(const x of $('tool').children)x.setAttribute('aria-pressed',x.dataset.t===t);for(const k in panes)panes[k].cv.style.cursor=TOOLCUR[t]}
+seg('ori',b=>setOrientation(()=>{S.ori=b.dataset.o;S.pitch=S.roll=S.yaw=0;S.Mfree=null}));
+for(const k of['pitch','roll','yaw']){let t=0;$(k).oninput=()=>{$(k+'v').textContent=(+$(k).value).toFixed(1)+'°';clearTimeout(t);t=setTimeout(()=>setOrientation(()=>{S[k]=+$(k).value;S.Mfree=null}),60)}}
+$('zeroTune').onclick=()=>setOrientation(()=>{S.pitch=S.roll=S.yaw=0;S.Mfree=null});
+function syncOriUI(){syncHrNote();for(const b of $('ori').children)b.setAttribute('aria-pressed',!S.Mfree&&b.dataset.o===S.ori);$('freeNote').hidden=!S.Mfree;for(const k of['pitch','roll','yaw']){$(k).value=S[k];$(k+'v').textContent=(+S[k]).toFixed(1)+'°'}}
+$('presets').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const[a,c]=b.dataset.w.split(',').map(Number);setWL(a,c)});
+$('ww').oninput=()=>{const l=(S.hi+S.lo)/2,w=+$('ww').value;setWL(l-w/2,l+w/2)};
+$('wl').oninput=()=>{const w=S.hi-S.lo,l=+$('wl').value;setWL(l-w/2,l+w/2)};
+$('inv').onchange=()=>{S.inv=$('inv').checked;setWL(S.lo,S.hi)};
+seg('cmap',b=>{S.cmap=+b.dataset.c;setWL(S.lo,S.hi)});
+$('slab').oninput=()=>{S.slab=+$('slab').value;syncHrNote();$('slv').textContent=(S.slab*MM).toFixed(1)+' mm';moved()};
+seg('slabm',b=>{S.slabm=b.dataset.s;moved()});
+function setMode3(m){S.mode3=m;if(m===0||m===3)S.lastCut=m;for(const x of $('mode3').children)x.setAttribute('aria-pressed',+x.dataset.m===m);const on=m===0||m===3,c=$('cutBtn');c.setAttribute('aria-pressed',on);c.textContent=on?'Cutaway on':'Cutaway off';$('cutaxRow').hidden=m!==3;dirty3=true;sched()}
+seg('cutax',b=>{S.cutAx=b.dataset.a;dirty3=true;sched()});
+seg('mode3',b=>setMode3(+b.dataset.m));
+$('cutBtn').onclick=e=>{e.stopPropagation();setMode3(S.mode3===0||S.mode3===3?2:S.lastCut)};
+$('iso').oninput=()=>{S.iso=+$('iso').value;$('isov').textContent=sig(S.iso).toFixed(1);dirty3=true;sched()};
+$('lines3').onchange=()=>{S.lines3=$('lines3').checked;dirty3=true;sched()};
+$('spin').onchange=()=>{S.spin3=$('spin').checked;if(S.spin3)freeze3();sched()};
+$('neuro').onchange=()=>{S.neuro=$('neuro').checked;moved()};
+$('xhair').onchange=()=>{S.xh=$('xhair').checked;sched()};
+$('hrOn').onchange=()=>{S.hr=$('hrOn').checked;if(!S.hr)for(const k in S.hh)S.hh[k]=0;syncHrNote();invalidate()};
+$('smooth').onchange=()=>{S.smooth=$('smooth').checked;sched()};
+$('reset').onclick=resetViews;
+function resetViews(){for(const k in panes){const q=panes[k];q.zoom=0;q.cx=PL[k].w/2;q.cy=PL[k].h/2}az=0.65;el=0.38;touched3=false;invalidate()}
+let cine=0;$('play').onclick=togglePlay;
+function togglePlay(){if(cine){clearInterval(cine);cine=0;$('play').setAttribute('aria-pressed','false');return}
+  const p=S.act==='3d'?'ax':S.act;$('play').setAttribute('aria-pressed','true');
+  cine=setInterval(()=>{const pl=PL[p];pl.s=(pl.s+1)%pl.n;moved()},1000/+$('speed').value)}
+$('speed').oninput=()=>{$('spv').textContent=$('speed').value+' slices/s';if(cine){togglePlay();togglePlay()}};
+addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea'))return;const p=S.act==='3d'?'ax':S.act;const k=e.key;
+  if(k==='ArrowUp'||k==='PageUp'){page(p,k==='PageUp'?-10:-1);e.preventDefault()}
+  else if(k==='ArrowDown'||k==='PageDown'){page(p,k==='PageDown'?10:1);e.preventDefault()}
+  else if(k==='1'){S.layout='l4';applyLayout()}else if(k==='2'){S.layout='l13';applyLayout()}else if(k==='3'){S.layout='l1';applyLayout()}
+  else if(k==='i'||k==='I'){$('inv').checked=!S.inv;$('inv').onchange()}
+  else if(k==='c'||k==='C'){$('xhair').checked=!S.xh;$('xhair').onchange()}
+  else if(k==='r'||k==='R')resetViews();
+  else if(k==='m'||k==='M')setTool('meas');else if(k==='w'||k==='W')setTool('wl');else if(k==='x'||k==='X')setTool('nav');
+  else if(k===' '){togglePlay();e.preventDefault()}
+  else if(k==='Tab'&&!e.shiftKey&&document.activeElement===document.body){const o=['ax','co','sa','3d'];setAct(o[(o.indexOf(S.act)+1)%4]);sched();e.preventDefault()}
+});
+
+/* ---------- data loading ---------- */
+function prog(){const t=prevOK?(F?`Full resolution ${fullCount}/${NF}`:'Preview (400 µm)'):'Loading preview…';
+  $('progT').textContent=fullCount===NF?'200 µm, all loaded':fullFail?'400 µm preview (not enough memory for 200 µm)':t;
+  $('progB').style.width=((prevOK?20:0)+fullCount/NF*80)+'%';if(fullCount===NF)setTimeout(()=>$('prog').style.opacity=.6,800)}
+const dec=document.createElement('canvas');const dctx=dec.getContext('2d',{willReadFrequently:true});
+let decChain=Promise.resolve();
+function decode(b64,w,h){return decChain=decChain.then(async()=>{
+  const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+  const bmp=await createImageBitmap(new Blob([u],{type:'image/webp'}),{colorSpaceConversion:'none',premultiplyAlpha:'none'});
+  dec.width=w;dec.height=h;dctx.drawImage(bmp,0,0);bmp.close&&bmp.close();const d=dctx.getImageData(0,0,w,h).data;
+  const out=new Uint8Array(w*h);for(let i=0,j=0;i<out.length;i++,j+=4)out[i]=d[j];return out})}
+function loadScript(src){return new Promise((res,rej)=>{const s=document.createElement('script');s.src=src;s.onload=()=>{s.remove();res()};s.onerror=rej;document.head.append(s)})}
+let prevGot=0,redrawT=0;
+window.__P={push:([i,b])=>{decode(b,PX,PPER*PY).then(a=>{const n=Math.min(PPER,PZ-i*PPER)*PXY;P.set(a.subarray(0,n),i*PPER*PXY);
+  if(++prevGot===NP){prevOK=true;$('busy').hidden=true;upload3D();dataVer++;invalidate();prog();loadFull()}})}};
+window.__F={push:([i,b])=>{decode(b,NX,PER*NY).then(a=>{const n=Math.min(PER,NZ-i*PER)*NXY;F.set(a.subarray(0,n),i*PER*NXY);fullOK[i]=1;fullCount++;prog();
+  clearTimeout(redrawT);redrawT=setTimeout(()=>{dataVer++;slicesDirty=true;dirty3=true;sched()},120)})}};
+function uploadBias(){const[bx,by,bz,s]=window.__BIAS;const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<u.length;i++)u[i]=bin.charCodeAt(i);BI=[bx,by,bz,u];
+  if(!prog3)return;gl.activeTexture(gl.TEXTURE4);const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_3D,t);
+  gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+  for(const w of[gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T,gl.TEXTURE_WRAP_R])gl.texParameteri(gl.TEXTURE_3D,w,gl.CLAMP_TO_EDGE);
+  gl.texImage3D(gl.TEXTURE_3D,0,gl.R8,bx,by,bz,0,gl.RED,gl.UNSIGNED_BYTE,u);gl.uniform3f(U3.Nb,bx,by,bz)}
+async function loadAll(){P=new Uint8Array(PXY*PZ);prog();await loadScript('data/bias.js');uploadBias();
+  const q=[...Array(NP).keys()];await Promise.all([0,1,2].map(async()=>{while(q.length){const i=q.shift();await loadScript(`data/p${String(i).padStart(2,'0')}.js`)}}))}
+async function loadFull(){try{F=new Uint8Array(NXY*NZ)}catch(e){fullFail=true;prog();return}
+  const zc=toNative(S.z,S.y,S.x)[0];const q=[...Array(NF).keys()].sort((a,b)=>Math.abs(a*PER+8-zc)-Math.abs(b*PER+8-zc));
+  await Promise.all([0,1].map(async()=>{while(q.length){const i=q.shift();await loadScript(`data/f${String(i).padStart(2,'0')}.js`);await decChain}}))}
+
+/* ---------- start ---------- */
+readHash();
+for(const k in panes){const q=panes[k];resizeOff(q);q.rot=0;q.cx=PL[k].w/2;q.cy=PL[k].h/2}
+syncOriUI();
+$('neuro').checked=S.neuro;$('inv').checked=S.inv;for(const b of $('cmap').children)b.setAttribute('aria-pressed',+b.dataset.c===S.cmap);
+$('slab').value=S.slab;$('slv').textContent=(S.slab*MM).toFixed(1)+' mm';for(const b of $('slabm').children)b.setAttribute('aria-pressed',b.dataset.s===S.slabm);
+$('isov').textContent=sig(S.iso).toFixed(1);
+buildLut();syncWL();setAct(S.act);applyLayout();setTool('nav');
+try{init3()}catch(err){console.error(err);$('p-3d').querySelector('.tag').textContent='3D view failed to start: '+err}
+loadAll().catch(e=>{$('busy').textContent='Could not load the data files. Keep the data folder next to index.html.'});
+</script>
+</body>
+</html>
