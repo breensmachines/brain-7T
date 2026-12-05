@@ -19,6 +19,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Manrope,system
 header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 18px;padding:18px max(3vw,16px) 12px}
 h1{font-size:clamp(24px,3vw,34px);line-height:1.05;margin:0;font-weight:800;text-wrap:balance}
 header p{margin:0;color:var(--mute);font-size:14px}
+header .credit{flex-basis:100%;font-size:13px}
+header .credit a{color:inherit}
 #prog{margin-left:auto;font-size:13px;color:var(--mute);display:flex;align-items:center;gap:8px}
 #prog i{display:block;width:120px;height:5px;border-radius:3px;background:var(--line);overflow:hidden}
 #prog i b{display:block;height:100%;width:0;background:var(--ink);transition:width .3s}
@@ -79,8 +81,9 @@ td:not(:first-child){text-align:right}
 <body>
 <header>
   <h1>7T ex vivo brain, 100 µm</h1>
-  <p>Scroll through every plane of the Edlow 100-micron specimen. Drag to page through the slices; Alt-click (or press and hold) to aim the crosshair.</p>
+  <p>Drag to page through the slices; Alt-click (or press and hold) to aim the crosshair.</p>
   <div id="prog"><span id="progT">Loading…</span><i><b id="progB"></b></i></div>
+  <p class="credit">Data: Edlow et al., Athinoula A. Martinos Center for Biomedical Imaging, Massachusetts General Hospital. <a href="https://doi.org/10.1038/s41597-019-0254-8">Sci Data 2019</a> · <a href="https://doi.org/10.5061/dryad.119f80q">dataset</a>, public domain.</p>
 </header>
 <main>
   <div class="fig" id="fig">
@@ -165,7 +168,7 @@ td:not(:first-child){text-align:right}
     <section>
       <h3>About the specimen</h3>
       <p class="note" style="margin-top:0">Whole human brain imaged ex vivo at 7 Tesla for about 100 hours: four single-echo FLASH flip angles (15–30°) fitted with DESPOT1 and resynthesized at 25°, the contrast the authors recommend for anatomy. This page shows their 200 µm downsample, mapped to 8 bits and stored losslessly. Donor: 58-year-old woman without neurological disease; brain fixed in formalin, imaged in Fomblin.</p>
-      <p class="note">Edlow BL, Mareyam A, Horn A, et al. 7 Tesla MRI of the ex vivo human brain at 100 micron resolution. <i>Sci Data</i> 2019;6:244. Data: <a href="https://doi.org/10.5061/dryad.119f80q">doi:10.5061/dryad.119f80q</a>, public domain (CC0).</p>
+      <p class="note">Edlow BL, Mareyam A, Horn A, Polimeni JR, Witzel T, Tisdall MD, Augustinack J, Stockmann JP, Diamond BR, Stevens A, Tirrell LS, Folkerth RD, Wald LL, Fischl B, van der Kouwe A. 7 Tesla MRI of the ex vivo human brain at 100 micron resolution. <i>Sci Data</i> 2019;6:244. Data: <a href="https://doi.org/10.5061/dryad.119f80q">doi:10.5061/dryad.119f80q</a>, public domain (CC0).</p>
       <p class="note">Keys: <span class="k">↑</span><span class="k">↓</span> page · <span class="k">1</span><span class="k">2</span><span class="k">3</span> layouts · <span class="k">Tab</span> next pane · <span class="k">M</span> measure · <span class="k">W</span> window · <span class="k">S</span> scroll tool · <span class="k">H</span> 100 µm in the active pane · <span class="k">N</span> crosshair tool · <span class="k">X</span> show or hide crosshair</p>
     </section>
   </aside>
@@ -717,8 +720,9 @@ $('lines3').onchange=()=>{S.lines3=$('lines3').checked;dirty3=true;sched()};
 $('spin').onchange=()=>{S.spin3=$('spin').checked;if(S.spin3)freeze3();sched()};
 $('neuro').onchange=()=>{S.neuro=$('neuro').checked;moved()};
 $('xhair').onchange=()=>{S.xh=$('xhair').checked;sched()};
-function toggleHR(p){S.hrPane[p]=!S.hrPane[p];if(!S.hrPane[p])S.hh[p]=0;syncHrButtons();invalidate()}
-function syncHrButtons(){const ok=hrActive();for(const p of['ax','co','sa']){const b=$('hr-'+p);if(!b)continue;b.hidden=!ok;b.setAttribute('aria-pressed',S.hrPane[p]);b.title=S.hrPane[p]?'Showing 0.1 mm slices; paging moves 0.1 mm (H)':'Show 0.1 mm slices here (H)'}}
+function toggleHR(p){if(!hrOK){const b=$('hr-'+p);b.textContent='Not in this copy';setTimeout(()=>b.textContent='100 µm',1800);return}S.hrPane[p]=!S.hrPane[p];if(!S.hrPane[p])S.hh[p]=0;syncHrButtons();invalidate()}
+const hrGeom=()=>!S.Mfree&&S.ori==='acpc'&&!S.pitch&&!S.roll&&!S.yaw&&S.slab<=1;
+function syncHrButtons(){const ok=hrGeom();if(!hrOK)for(const k in S.hrPane){S.hrPane[k]=false;S.hh[k]=0}for(const p of['ax','co','sa']){const b=$('hr-'+p);if(!b)continue;b.hidden=!ok;b.setAttribute('aria-pressed',S.hrPane[p]);b.title=S.hrPane[p]?'Showing 0.1 mm slices; paging moves 0.1 mm (H)':'Show 0.1 mm slices here (H)'}}
 for(const p of['ax','co','sa'])$('hr-'+p).addEventListener('click',e=>{e.stopPropagation();toggleHR(p)});
 $('smooth').onchange=()=>{S.smooth=$('smooth').checked;sched()};
 $('reset').onclick=resetViews;
@@ -735,7 +739,7 @@ addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea'))retu
   else if(k==='i'||k==='I'){$('inv').checked=!S.inv;$('inv').onchange()}
   else if(k==='x'||k==='X'||k==='c'||k==='C'){$('xhair').checked=!S.xh;$('xhair').onchange()}
   else if(k==='r'||k==='R')resetViews();
-  else if(k==='m'||k==='M')setTool('meas');else if(k==='w'||k==='W')setTool('wl');else if(k==='s'||k==='S')setTool('scroll');else if((k==='h'||k==='H')&&S.act!=='3d'&&hrActive())toggleHR(S.act);else if(k==='n'||k==='N')setTool('nav');
+  else if(k==='m'||k==='M')setTool('meas');else if(k==='w'||k==='W')setTool('wl');else if(k==='s'||k==='S')setTool('scroll');else if((k==='h'||k==='H')&&S.act!=='3d'&&hrGeom())toggleHR(S.act);else if(k==='n'||k==='N')setTool('nav');
   else if(k===' '){togglePlay();e.preventDefault()}
   else if(k==='Tab'&&!e.shiftKey&&document.activeElement===document.body){const o=['ax','co','sa','3d'];setAct(o[(o.indexOf(S.act)+1)%4]);sched();e.preventDefault()}
 });
