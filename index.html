@@ -38,6 +38,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;padding:0 m
 .pane .tag b{color:var(--pc);font-weight:800}
 .pane .rd{position:absolute;right:8px;bottom:6px;font:500 11.5px/1.3 ui-monospace,Menlo,monospace;color:#bdbab4;pointer-events:none;text-align:right;text-shadow:0 1px 2px #000}
 .pane .mx{position:absolute;right:6px;top:4px;all:unset;cursor:pointer;color:#bdbab4;font-size:15px;padding:2px 7px;border-radius:6px;position:absolute;right:6px;top:4px}
+@media (hover:none){.pane .mx{font-size:20px;padding:6px 10px;top:2px;right:2px}.pane .hrb{right:46px;min-height:30px}.pane .cut{right:46px;min-height:30px}}
 .pane .mx:hover{background:#ffffff1a;color:#fff}
 .pane .mx:focus-visible{outline:2px solid var(--pc)}
 .pane .cut{position:absolute;right:40px;top:5px;font:600 12px/1 Manrope,system-ui,sans-serif;color:#e8e6e2;background:#00000080;border:1px solid #ffffff30;border-radius:6px;min-height:26px;padding:4px 9px;cursor:pointer}
@@ -91,7 +92,7 @@ td:not(:first-child){text-align:right}
       <div class="pane act" id="p-ax" data-p="ax"><canvas></canvas><div class="tag"></div><div class="rd"></div><button class="hrb" id="hr-ax" aria-pressed="false" hidden>100 µm</button><button class="mx" title="Maximise (double-click)" aria-label="Maximise axial">⤢</button></div>
       <div class="pane" id="p-co" data-p="co"><canvas></canvas><div class="tag"></div><div class="rd"></div><button class="hrb" id="hr-co" aria-pressed="false" hidden>100 µm</button><button class="mx" title="Maximise (double-click)" aria-label="Maximise coronal">⤢</button></div>
       <div class="pane" id="p-sa" data-p="sa"><canvas></canvas><div class="tag"></div><div class="rd"></div><button class="hrb" id="hr-sa" aria-pressed="false" hidden>100 µm</button><button class="mx" title="Maximise (double-click)" aria-label="Maximise sagittal">⤢</button></div>
-      <div class="pane" id="p-3d" data-p="3d"><canvas></canvas><div class="tag"><b>3D</b> · drag to turn · click a spot to find it in the slices</div><div class="rd"></div><button class="cut" id="cutBtn" aria-pressed="true" title="Show or hide the cutaway">Cutaway on</button><button class="mx" title="Maximise (double-click)" aria-label="Maximise 3D">⤢</button></div>
+      <div class="pane" id="p-3d" data-p="3d"><canvas></canvas><div class="tag"><b>3D</b> · drag to turn · pinch or scroll to zoom</div><div class="rd"></div><button class="cut" id="cutBtn" aria-pressed="true" title="Show or hide the cutaway">Cutaway on</button><button class="mx" title="Maximise (double-click)" aria-label="Maximise 3D">⤢</button></div>
     </div>
     <div id="busy">Loading the specimen…</div>
   </div>
@@ -525,7 +526,7 @@ new ResizeObserver(()=>resizeAll()).observe($('grid'));
 /* ---------- 3D (WebGL2 raymarch) ----------
    World frame: X = patient left, Y = superior, Z = anterior (mm), centred on the aligned grid. */
 const cv3=$('p-3d').querySelector('canvas');const gl=cv3.getContext('webgl2',{antialias:false,premultipliedAlpha:true,alpha:true});
-let az=0.65,el=0.38,dist3=0,touched3=false;let prog3=null; // camera auto-fits until the user first turns, zooms or spins it
+let az=0.65,el=0.38,dist3=0,touched3=false,pan3=[0,0,0];let prog3=null; // camera auto-fits until the user first turns, zooms or spins it
 const U3={},tex={};
 const VS=`#version 300 es
 in vec2 a;out vec2 n;void main(){n=a;gl_Position=vec4(a,0,1);}`;
@@ -605,7 +606,8 @@ function fitDist(){ // smallest camera distance that keeps every hull point insi
     d=Math.max(d,zc+xc/th,zc+yc/tv)}
   return d}
 function freeze3(){if(!touched3){dist3=fitDist();touched3=true}}
-function camPos(){if(!touched3)dist3=fitDist();const f=viewDir(),d=dist3,t=ORI.target;return[t[0]+f[0]*d,t[1]+f[1]*d,t[2]+f[2]*d]}
+const tgt3=()=>[ORI.target[0]+pan3[0],ORI.target[1]+pan3[1],ORI.target[2]+pan3[2]];
+function camPos(){if(!touched3)dist3=fitDist();const f=viewDir(),d=dist3,t=tgt3();return[t[0]+f[0]*d,t[1]+f[1]*d,t[2]+f[2]*d]}
 function m4persp(f,a,n,fa){const t=1/Math.tan(f/2);return[t/a,0,0,0,0,t,0,0,0,0,(fa+n)/(n-fa),-1,0,0,2*fa*n/(n-fa),0]}
 function m4look(e,c,u){const z=norm(sub(e,c)),x=norm(cross(u,z)),y=cross(z,x);return[x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-dot(x,e),-dot(y,e),-dot(z,e),1]}
 const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],norm=a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]};
@@ -633,7 +635,7 @@ function crossWorld(){return worldOf(S.z+0.5-0.5,S.y,S.x)}
 function render3(){dirty3=false;if(!prog3||!prevOK||$('p-3d').hidden)return;
   if(slicesDirty)uploadSlices();
   gl.viewport(0,0,cv3.width,cv3.height);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
-  const e=camPos(),V=m4look(e,ORI.target,[0,1,0]),Pm=m4persp(FOV,cv3.width/cv3.height,5,3000);iVP=m4inv(m4mul(Pm,V));
+  const e=camPos(),V=m4look(e,tgt3(),[0,1,0]),Pm=m4persp(FOV,cv3.width/cv3.height,5,3000);iVP=m4inv(m4mul(Pm,V));
   const c=crossWorld(),[T,Q]=texMats(),D=ORI.dims;
   gl.uniformMatrix4fv(U3.iVP,false,iVP);gl.uniformMatrix4fv(U3.T,false,T);gl.uniformMatrix4fv(U3.Q,false,Q);
   gl.uniform3f(U3.B,D[2]*MM/2,D[0]*MM/2,D[1]*MM/2);gl.uniform3fv(U3.C,c);
@@ -658,11 +660,22 @@ function pick3(sx,sy){
     if(K[0]<K[1]&&t>=K[0]&&t<K[1]){t=K[1];const a=at(t);if(valA(...a)>6){set(a);return}t+=1e-3;continue}
     const a=at(t);if(surfA(...a)>S.iso){set(a);return}t+=0.3}
 }
-{let d3=null;cv3.addEventListener('contextmenu',e=>e.preventDefault());
- cv3.addEventListener('pointerdown',e=>{cv3.setPointerCapture(e.pointerId);if(S.act!=='3d')setAct('3d');d3={x:e.clientX,y:e.clientY,az,el,t:performance.now(),moved:false}});
- cv3.addEventListener('pointermove',e=>{if(!d3)return;if(!d3.moved&&Math.hypot(e.clientX-d3.x,e.clientY-d3.y)<5)return;if(!d3.moved){d3.moved=true;freeze3()}az=d3.az-(e.clientX-d3.x)*0.008;el=cl(d3.el+(e.clientY-d3.y)*0.008,-1.45,1.45);dirty3=true;sched()});
- cv3.addEventListener('pointerup',e=>{if(d3&&!d3.moved&&e.button===0){const r=cv3.getBoundingClientRect();pick3(e.clientX-r.left,e.clientY-r.top)}d3=null});cv3.addEventListener('pointercancel',()=>d3=null);
- cv3.addEventListener('wheel',e=>{e.preventDefault();freeze3();dist3=cl(dist3*Math.exp(e.deltaY*0.0015),60,3000);dirty3=true;sched()},{passive:false});
+{let d3=null;const pts=new Map();cv3.addEventListener('contextmenu',e=>e.preventDefault());
+ const mid=()=>{const a=[...pts.values()];return{x:(a[0].x+a[1].x)/2,y:(a[0].y+a[1].y)/2,d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1}};
+ const panBy=(dx,dy)=>{const f=viewDir(),x=norm(cross([0,1,0],f)),y=cross(f,x),k=dist3*2*Math.tan(FOV/2)/Math.max(1,cv3.clientHeight);
+   for(let i=0;i<3;i++)pan3[i]+=(-dx*x[i]+dy*y[i])*k;dirty3=true;sched()};
+ cv3.addEventListener('pointerdown',e=>{try{cv3.setPointerCapture(e.pointerId)}catch(err){}pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(S.act!=='3d')setAct('3d');
+   if(pts.size===2){freeze3();const m=mid();d3={mode:'pinch',d0:m.d,dist:dist3,lx:m.x,ly:m.y,moved:true};return}
+   d3={mode:e.button===2||e.shiftKey?'pan':'turn',x:e.clientX,y:e.clientY,lx:e.clientX,ly:e.clientY,az,el,moved:false}});
+ cv3.addEventListener('pointermove',e=>{if(pts.has(e.pointerId))pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(!d3)return;
+   if(d3.mode==='pinch'){if(pts.size<2)return;const m=mid();dist3=cl(d3.dist*d3.d0/m.d,25,3000);panBy(m.x-d3.lx,m.y-d3.ly);d3.lx=m.x;d3.ly=m.y;return}
+   if(!d3.moved&&Math.hypot(e.clientX-d3.x,e.clientY-d3.y)<5)return;if(!d3.moved){d3.moved=true;freeze3()}
+   if(d3.mode==='pan'){panBy(e.clientX-d3.lx,e.clientY-d3.ly);d3.lx=e.clientX;d3.ly=e.clientY;return}
+   az=d3.az-(e.clientX-d3.x)*0.008;el=cl(d3.el+(e.clientY-d3.y)*0.008,-1.45,1.45);dirty3=true;sched()});
+ const end=e=>{pts.delete(e.pointerId);if(d3&&!d3.moved&&e.type==='pointerup'&&e.button===0&&d3.mode==='turn'){const r=cv3.getBoundingClientRect();pick3(e.clientX-r.left,e.clientY-r.top)}
+   if(pts.size===0)d3=null;else if(d3&&d3.mode==='pinch'){const[a]=[...pts.values()];d3={mode:'turn',x:a.x,y:a.y,az,el,moved:true}}};
+ cv3.addEventListener('pointerup',end);cv3.addEventListener('pointercancel',end);
+ cv3.addEventListener('wheel',e=>{e.preventDefault();freeze3();dist3=cl(dist3*Math.exp(e.deltaY*0.0015),25,3000);dirty3=true;sched()},{passive:false});
  $('p-3d').querySelector('.mx').addEventListener('click',()=>toggleMax('3d'));}
 
 /* ---------- position panel & hash ---------- */
@@ -726,7 +739,7 @@ function syncHrButtons(){const ok=hrGeom();if(!hrOK)for(const k in S.hrPane){S.h
 for(const p of['ax','co','sa'])$('hr-'+p).addEventListener('click',e=>{e.stopPropagation();toggleHR(p)});
 $('smooth').onchange=()=>{S.smooth=$('smooth').checked;sched()};
 $('reset').onclick=resetViews;
-function resetViews(){for(const k in panes){const q=panes[k];q.zoom=0;q.cx=PL[k].w/2;q.cy=PL[k].h/2}az=0.65;el=0.38;touched3=false;invalidate()}
+function resetViews(){for(const k in panes){const q=panes[k];q.zoom=0;q.cx=PL[k].w/2;q.cy=PL[k].h/2}az=0.65;el=0.38;touched3=false;pan3=[0,0,0];invalidate()}
 let cine=0;$('play').onclick=togglePlay;
 function togglePlay(){if(cine){clearInterval(cine);cine=0;$('play').setAttribute('aria-pressed','false');return}
   const p=S.act==='3d'?'ax':S.act;$('play').setAttribute('aria-pressed','true');
