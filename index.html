@@ -106,7 +106,7 @@ td:not(:first-child){text-align:right}
       <h3>Layout</h3>
       <div class="seg" id="layout"><button data-l="l4" aria-pressed="true">2 × 2</button><button data-l="l13" aria-pressed="false">1 + 3</button><button data-l="l1" aria-pressed="false">Single</button></div>
       <div class="row"><input type="checkbox" id="neuro"><label for="neuro">Neurological convention (patient right on the right)</label></div>
-      <div class="row"><input type="checkbox" id="xhair" checked><label for="xhair">Crosshair <span class="k">C</span></label></div>
+      <div class="row"><input type="checkbox" id="xhair" checked><label for="xhair">Crosshair <span class="k">X</span></label></div>
       <div class="row"><input type="checkbox" id="hrOn" checked><label for="hrOn">100 µm detail</label></div>
       <p class="note" id="hrNote" style="margin-top:0"></p>
       <div class="row"><input type="checkbox" id="smooth" checked><label for="smooth">Smooth pixels when zoomed</label></div>
@@ -161,7 +161,7 @@ td:not(:first-child){text-align:right}
       <h3>About the specimen</h3>
       <p class="note" style="margin-top:0">Whole human brain imaged ex vivo at 7 Tesla for about 100 hours: four single-echo FLASH flip angles (15–30°) fitted with DESPOT1 and resynthesized at 25°, the contrast the authors recommend for anatomy. This page shows their 200 µm downsample, mapped to 8 bits and stored losslessly. Donor: 58-year-old woman without neurological disease; brain fixed in formalin, imaged in Fomblin.</p>
       <p class="note">Edlow BL, Mareyam A, Horn A, et al. 7 Tesla MRI of the ex vivo human brain at 100 micron resolution. <i>Sci Data</i> 2019;6:244. Data: <a href="https://doi.org/10.5061/dryad.119f80q">doi:10.5061/dryad.119f80q</a>, public domain (CC0).</p>
-      <p class="note">Keys: <span class="k">↑</span><span class="k">↓</span> page · <span class="k">1</span><span class="k">2</span><span class="k">3</span> layouts · <span class="k">Tab</span> next pane · <span class="k">M</span> measure · <span class="k">W</span> window · <span class="k">X</span> crosshair tool</p>
+      <p class="note">Keys: <span class="k">↑</span><span class="k">↓</span> page · <span class="k">1</span><span class="k">2</span><span class="k">3</span> layouts · <span class="k">Tab</span> next pane · <span class="k">M</span> measure · <span class="k">W</span> window · <span class="k">N</span> crosshair tool · <span class="k">X</span> show or hide crosshair</p>
     </section>
   </aside>
 </main>
@@ -313,15 +313,15 @@ function buildLut(){const lo=S.lo,hi=Math.max(S.lo+1,S.hi);
    100 µm slice k sits at aligned coordinate amin + k/2 - 0.25 (200 µm units), so 200 µm slice s holds k = 2s and 2s+1. */
 const HR={ax:{n:1250,w:1286,h:1708},co:{n:1708,w:1286,h:1250},sa:{n:1286,w:1708,h:1250}},HPER=4;
 let hrOK=location.protocol!=='file:',hrFail=0,hrVer=0;
-const hrCache=new Map(),hc=document.createElement('canvas'),hctx=hc.getContext('2d',{willReadFrequently:true});
+const hrCache=new Map(),hc=document.createElement('canvas');let hctx=null;
 const hrActive=()=>S.hr&&hrOK&&!S.Mfree&&S.ori==='acpc'&&!S.pitch&&!S.roll&&!S.yaw&&S.slab<=1;
 function hrGet(p,f){const k=p+f;let e=hrCache.get(k);if(e){hrCache.delete(k);hrCache.set(k,e);return e}
   if(f<0||f*HPER>=HR[p].n)return null;
   e={img:null};hrCache.set(k,e);
   e.p=fetch(`data/hr/${p}/${String(f).padStart(4,'0')}.avif`).then(r=>{if(!r.ok)throw new Error(r.status);return r.blob()})
     .then(b=>createImageBitmap(b,{colorSpaceConversion:'none',premultiplyAlpha:'none'}))
-    .then(bmp=>{const w=bmp.width,h=bmp.height;hc.width=w;hc.height=h;hctx.drawImage(bmp,0,0);bmp.close&&bmp.close();const d=hctx.getImageData(0,0,w,h).data,o=new Uint8Array(w*h);
-      for(let i=0,j=0;i<o.length;i++,j+=4)o[i]=d[j];e.img=o;hrVer++;sched()})
+    .then(bmp=>{const w=bmp.width,h=bmp.height;hc.width=w;hc.height=h;hctx=hctx||hc.getContext('2d',{willReadFrequently:true});if(!hctx)throw new Error('no canvas');hctx.drawImage(bmp,0,0);bmp.close&&bmp.close();const d=hctx.getImageData(0,0,w,h).data,o=new Uint8Array(w*h);
+      for(let i=0,j=0;i<o.length;i++,j+=4)o[i]=d[j];hc.width=hc.height=1;e.img=o;hrVer++;sched()})
     .catch(()=>{hrCache.delete(k);if(++hrFail>3){hrOK=false;syncHrNote()}sched()});
   while(hrCache.size>12)hrCache.delete(hrCache.keys().next().value);
   return e}
@@ -357,7 +357,7 @@ function paneKey(q){q.hrWant=null;let hk='';
   if(hrActive()){const k=hrIndex(q.p),f=k>>2,e=hrCache.get(q.p+f);q.hrWant={k,f};hk=e&&e.img?'H'+k:'h'+k}
   q.hrShow=hk[0]==='H';return[ORI.key,PL[q.p].s,S.slab,S.slabm,S.neuro,dataVer,lutVer,hk].join('|')}
 function renderHR(q){const H=HR[q.p],e=hrCache.get(q.p+q.hrWant.f),r=q.hrWant.k&3,n=H.w*H.h;
-  if(!q.offHR||q.offHR.width!==H.w||q.offHR.height!==H.h){q.offHR=document.createElement('canvas');q.offHR.width=H.w;q.offHR.height=H.h;q.hctx=q.offHR.getContext('2d');q.idHR=q.hctx.createImageData(H.w,H.h);q.u32HR=new Uint32Array(q.idHR.data.buffer)}
+  if(!q.offHR||q.offHR.width!==H.w||q.offHR.height!==H.h){q.offHR=document.createElement('canvas');q.offHR.width=H.w;q.offHR.height=H.h;q.hctx=q.offHR.getContext('2d');if(!q.hctx)throw new Error('no canvas for 100 µm');q.idHR=q.hctx.createImageData(H.w,H.h);q.u32HR=new Uint32Array(q.idHR.data.buffer)}
   const src=e.img.subarray(r*n,(r+1)*n),u=q.u32HR,flip=S.neuro&&q.p!=='sa',w=H.w;
   if(flip){for(let y=0;y<H.h;y++){const o=y*w;for(let x=0;x<w;x++)u[o+x]=lut[src[o+w-1-x]]}}else for(let i=0;i<n;i++)u[i]=lut[src[i]];
   q.hctx.putImageData(q.idHR,0,0)}
@@ -406,8 +406,9 @@ function draw(q){
     const line=(col,dx,dy)=>{c.strokeStyle=col;c.beginPath();c.moveTo(sx-dx*D,sy-dy*D);c.lineTo(sx-dx*gap,sy-dy*gap);c.moveTo(sx+dx*gap,sy+dy*gap);c.lineTo(sx+dx*D,sy+dy*D);c.stroke()};
     c.lineWidth=1.2*d;c.globalAlpha=0.85;line(vc,-sr,cr);line(hc,cr,sr);c.globalAlpha=1;
     // rotation handles, as in Visage: drag one to swing both lines about the crosshair
-    const hr=Math.min(q.W,q.H)*0.34;
-    for(const[col,dx,dy]of[[vc,-sr,cr],[hc,cr,sr]])for(const k of[-1,1]){const x=sx+dx*hr*k,y=sy+dy*hr*k;q.handles.push({x,y,cx:sx,cy:sy});
+    const edge=(dx,dy)=>Math.min(dx>1e-6?(q.W-sx)/dx:dx<-1e-6?-sx/dx:1e9,dy>1e-6?(q.H-sy)/dy:dy<-1e-6?-sy/dy:1e9); // distance to the pane edge along a line
+    for(const[col,dx0,dy0]of[[vc,-sr,cr],[hc,cr,sr]])for(const k of[-1,1]){const dx=dx0*k,dy=dy0*k,t=edge(dx,dy)-54*d;if(t<30*d)continue;
+      const x=sx+dx*t,y=sy+dy*t;q.handles.push({x,y,cx:sx,cy:sy});
       c.beginPath();c.arc(x,y,5*d,0,7);c.fillStyle=col;c.fill();c.lineWidth=1.5*d;c.strokeStyle='#000';c.stroke()}
   }
   const L=[dirLabel(q,-1,0),dirLabel(q,1,0),dirLabel(q,0,-1),dirLabel(q,0,1)];
@@ -421,7 +422,7 @@ function draw(q){
 let raf=0,dirty3=true,slicesDirty=true;
 function invalidate(){for(const k in panes)panes[k].key='';dirty3=true;slicesDirty=true;sched()}
 function sched(){if(!raf)raf=requestAnimationFrame(frame)}
-function frame(){raf=0;for(const k in panes)draw(panes[k]);if(dirty3)render3();updatePos();if(S.spin3){az+=0.006;dirty3=true;sched()}}
+function frame(){raf=0;for(const k in panes){try{draw(panes[k])}catch(err){console.error(err);if(panes[k].hrShow){hrOK=false;syncHrNote();panes[k].key='';try{draw(panes[k])}catch(e2){}}}}if(dirty3)render3();updatePos();if(S.spin3){az+=0.006;dirty3=true;sched()}}
 function moved(){slicesDirty=true;dirty3=true;sched();hashSoon()}
 
 /* ---------- pointer handling ---------- */
@@ -717,9 +718,9 @@ addEventListener('keydown',e=>{if(e.target.matches('input,select,textarea'))retu
   else if(k==='ArrowDown'||k==='PageDown'){page(p,k==='PageDown'?10:1);e.preventDefault()}
   else if(k==='1'){S.layout='l4';applyLayout()}else if(k==='2'){S.layout='l13';applyLayout()}else if(k==='3'){S.layout='l1';applyLayout()}
   else if(k==='i'||k==='I'){$('inv').checked=!S.inv;$('inv').onchange()}
-  else if(k==='c'||k==='C'){$('xhair').checked=!S.xh;$('xhair').onchange()}
+  else if(k==='x'||k==='X'||k==='c'||k==='C'){$('xhair').checked=!S.xh;$('xhair').onchange()}
   else if(k==='r'||k==='R')resetViews();
-  else if(k==='m'||k==='M')setTool('meas');else if(k==='w'||k==='W')setTool('wl');else if(k==='x'||k==='X')setTool('nav');
+  else if(k==='m'||k==='M')setTool('meas');else if(k==='w'||k==='W')setTool('wl');else if(k==='n'||k==='N')setTool('nav');
   else if(k===' '){togglePlay();e.preventDefault()}
   else if(k==='Tab'&&!e.shiftKey&&document.activeElement===document.body){const o=['ax','co','sa','3d'];setAct(o[(o.indexOf(S.act)+1)%4]);sched();e.preventDefault()}
 });
@@ -739,7 +740,7 @@ function loadScript(src){return new Promise((res,rej)=>{const s=document.createE
 let prevGot=0,redrawT=0;
 window.__P={push:([i,b])=>{decode(b,PX,PPER*PY).then(a=>{const n=Math.min(PPER,PZ-i*PPER)*PXY;P.set(a.subarray(0,n),i*PPER*PXY);
   if(++prevGot===NP){prevOK=true;$('busy').hidden=true;upload3D();dataVer++;invalidate();prog();loadFull()}})}};
-window.__F={push:([i,b])=>{decode(b,NX,PER*NY).then(a=>{const n=Math.min(PER,NZ-i*PER)*NXY;F.set(a.subarray(0,n),i*PER*NXY);fullOK[i]=1;fullCount++;prog();
+window.__F={push:([i,b])=>{decode(b,NX,PER*NY).then(a=>{const n=Math.min(PER,NZ-i*PER)*NXY;F.set(a.subarray(0,n),i*PER*NXY);fullOK[i]=1;fullCount++;prog();if(fullCount===NF){dec.width=dec.height=1}
   clearTimeout(redrawT);redrawT=setTimeout(()=>{dataVer++;slicesDirty=true;dirty3=true;sched()},120)})}};
 function uploadBias(){const[bx,by,bz,s]=window.__BIAS;const bin=atob(s),u=new Uint8Array(bin.length);for(let i=0;i<u.length;i++)u[i]=bin.charCodeAt(i);BI=[bx,by,bz,u];
   if(!prog3)return;gl.activeTexture(gl.TEXTURE4);const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_3D,t);
