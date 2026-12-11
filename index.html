@@ -115,6 +115,7 @@ td:not(:first-child){text-align:right}
       <h3>Deep structures</h3>
       <div class="row"><input type="checkbox" id="stShow"><label for="stShow">Show the segmented deep structures</label></div>
       <p class="note" id="stNote" hidden></p>
+      <div class="row"><input type="checkbox" id="stAlone"><label for="stAlone">Hide the brain in 3D, so the structures (and ventricles) stand alone</label></div>
       <div id="stBody" hidden>
         <div class="row" style="padding-left:22px"><input type="checkbox" id="stg-limbic" checked><label for="stg-limbic">Limbic (hippocampus, amygdala, fornix, mammillary bodies)</label></div>
         <div class="row" style="padding-left:22px"><input type="checkbox" id="stg-basal-ganglia" checked><label for="stg-basal-ganglia">Basal ganglia (caudate, putamen, globus pallidus, accumbens)</label></div>
@@ -683,10 +684,10 @@ function render3(){dirty3=false;if(!prog3||!prevOK||$('p-3d').hidden)return;
   gl.uniform1f(U3.iso,S.iso);gl.uniform1f(U3.lo,S.lo);gl.uniform1f(U3.hi,S.hi);gl.uniform1f(U3.stp,0.3);
   const VPm=m4mul(Pm,V);gl.uniformMatrix4fv(U3.VPd,false,VPm);
   gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.ALWAYS);gl.clear(gl.DEPTH_BUFFER_BIT);
-  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.depthFunc(gl.LEQUAL);
+  const alone=ST.alone&&ST.ready&&(ST.on||ST.show.ventricles);if(!alone)gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.depthFunc(gl.LEQUAL);
   // deep structures sit inside the cut-open volume: hidden by tissue and cut faces in front of them, seen where the cut exposes them
   if(ST.ready&&(ST.on||ST.show.ventricles)&&progM){gl.useProgram(progM);gl.uniformMatrix4fv(UM.VP,false,VPm);gl.uniform3fv(UM.cam,e);gl.uniform1i(UM.pick,0);
-    {const hb=S.mode3===4,K=cutBox(c,e),x=K.ck[0],big=1e5;gl.uniform1i(UM.kOn,hb?1:0);gl.uniform3f(UM.k0,K.ok[0]>0?x:-big,-big,-big);gl.uniform3f(UM.k1,K.ok[0]>0?big:x,big,big)}stDraw();gl.bindVertexArray(null);gl.useProgram(prog3)}
+    {const hb=S.mode3===4&&!alone,K=cutBox(c,e),x=K.ck[0],big=1e5;gl.uniform1i(UM.kOn,hb?1:0);gl.uniform3f(UM.k0,K.ok[0]>0?x:-big,-big,-big);gl.uniform3f(UM.k1,K.ok[0]>0?big:x,big,big)}stDraw();gl.bindVertexArray(null);gl.useProgram(prog3)}
   gl.disable(gl.DEPTH_TEST);
 }
 function pick3(sx,sy,probe){
@@ -901,7 +902,7 @@ let stP=null;function stEnsure(){if(ST.ready)return Promise.resolve();if(stP)ret
     ST.ready=true;stGeometry();$('stNote').hidden=true})().catch(err=>{console.error(err);$('stNote').textContent='Could not load the structures.'});return stP}
 function stWire(){const any=()=>ST.on||ST.show.ventricles,go=()=>{if(any())stEnsure().then(()=>{dirty3=true;invalidate();sched()});ST.segKey={};dirty3=true;invalidate();sched()};
   $('stShow').onchange=()=>{ST.on=$('stShow').checked;$('stBody').hidden=!ST.on;go()};for(const[g]of STGRP){const el=$('stg-'+g.replace(' ','-'));el.onchange=()=>{ST.show[g]=el.checked;go()}}
-  $('stOutline').onchange=()=>{invalidate();sched()}}
+  $('stOutline').onchange=()=>{invalidate();sched()};$('stAlone').onchange=()=>{ST.alone=$('stAlone').checked;if(ST.alone&&!ST.on&&!ST.show.ventricles){$('stShow').checked=true;$('stShow').onchange()}dirty3=true;sched()}}
 /* side panel: each section folds under its heading; the busy ones start folded, and what you open or fold is remembered here */
 {const SHUT=new Set(['Window','Slab','3D','Cine','Position','About the specimen']);let mem={};try{mem=JSON.parse(localStorage.getItem('b7t-panel')||'{}')}catch(e){}
   for(const sec of document.querySelectorAll('aside section')){const h=sec.querySelector(':scope>h3');if(!h)continue;const name=h.textContent.trim(),d=document.createElement('details'),sm=document.createElement('summary');
