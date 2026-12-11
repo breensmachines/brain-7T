@@ -5,6 +5,7 @@ An MPR explorer for the 7 Tesla ex vivo human brain scanned at 100 µm by Edlow 
 - Axial, coronal and sagittal views linked by a crosshair, with a 3D cutaway that follows it.
 - Opens straightened to the AC–PC line; hippocampal, brainstem and scanner orientations are one click away, and the crosshair handles swing the planes to any angle.
 - The 200 µm volume loads into the page; 0.1 mm slices stream in for the straight AC–PC planes.
+- Deep structures segmented by hand on this specimen (hippocampus, amygdala, fornix, mammillary bodies, caudate, putamen, globus pallidus externa and interna, nucleus accumbens, thalamus) and the ventricles with their foramina can be shown as surfaces in the 3D cutaway and outlined on the slices; hovering a slice names the structure under the pointer. They load only when switched on (`data/structs.js`, surfaces in native 0.2 mm voxel coordinates).
 
 ## Data and credit
 
